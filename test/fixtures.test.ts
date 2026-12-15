@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
 import { bytesToHex } from 'viem'
 import { readIntentFile, selectFixtures } from '../src/cli.js'
@@ -13,7 +15,6 @@ const address = fc
   .uint8Array({ minLength: 20, maxLength: 20 })
   .map((bytes) => bytesToHex(bytes))
 const chain = fc.constantFrom('Base', 'ArbitrumOne')
-// JSON.parse never yields null-prototype objects, which fc.record can.
 const plain = { noNullPrototype: true } as const
 const call = fc.oneof(
   fc.record(
@@ -85,6 +86,52 @@ test('both fixture kinds load from one file, and a bad call is rejected', (t) =>
     JSON.stringify({ chain: 'Base', calls: [{ to: '0x1234', data: '0x' }] }),
   )
   assert.throws(() => readIntentFile(file), /\[0\]\.calls\[0\]: `to`/)
+  const to = `0x${'11'.repeat(20)}`
+  for (const invalid of [
+    { to, data: '0x0' },
+    { to, data: '0x', value: '1' },
+    { to, data: '0x', transfer: { token: 'USDC', to, amount: '1' } },
+  ]) {
+    fs.writeFileSync(file, JSON.stringify({ chain: 'Base', calls: [invalid] }))
+    assert.throws(() => readIntentFile(file), /\[0\]\.calls\[0\]/)
+  }
+})
+
+test('replay rejects a named route and skips a batch without prompts or credentials on v2', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'replay-'))
+  t.after(() => fs.rmSync(cwd, { recursive: true }))
+  fs.mkdirSync(path.join(cwd, 'intents'))
+  fs.writeFileSync(
+    path.join(cwd, 'intents', 'routes.json'),
+    JSON.stringify({
+      intentList: [
+        { targetChain: 'Base' },
+        { targetChain: 'Base', orch: 'v1' },
+      ],
+    }),
+  )
+  const replay = (selection: string) =>
+    spawnSync(
+      process.execPath,
+      [
+        '--import',
+        import.meta.resolve('tsx'),
+        fileURLToPath(new URL('../src/existing-intent.ts', import.meta.url)),
+        '--env',
+        'dev',
+        '--orch',
+        'v2',
+        selection,
+      ],
+      { cwd, env: {}, encoding: 'utf8', timeout: 10_000 },
+    )
+  const named = replay('routes')
+  assert.equal(named.status, 1, named.stderr)
+  assert.match(named.stderr, /routes\.json\[0\]: orchestrator v2 has no quotes/)
+  assert.match(named.stderr, /routes\.json\[1\]: pinned to --orch v1/)
+  const all = replay('--all')
+  assert.equal(all.status, 0, all.stderr)
+  assert.match(all.stdout, /ran 0, skipped 2\s*$/)
 })
 
 test('a fixture runs only where its kind and pin allow', () => {

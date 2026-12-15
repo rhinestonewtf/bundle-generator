@@ -1,4 +1,4 @@
-import type { Address } from 'abitype'
+import type { Address, Hex } from 'viem'
 import type { OrchestratorVersion } from './utils/environments.js'
 
 export type SettlementLayerFilter =
@@ -55,8 +55,8 @@ export type Intent = {
 }
 
 export type ExecutionCall =
-  | { to: string; data: string }
-  | { transfer: { token: string; to: string; amount: string } }
+  | { to: Address; data: Hex }
+  | { transfer: { token: string; to: Address; amount: string } }
 
 export type ExecutionIntent = {
   chain: string

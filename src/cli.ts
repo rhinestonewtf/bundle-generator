@@ -75,12 +75,24 @@ const validateExecutionCall = (call: unknown, context: string): void => {
   if (!call || typeof call !== 'object') {
     throw new Error(`${context}: call must be an object.`)
   }
+  if ('value' in call) {
+    throw new Error(
+      `${context}: execution fixtures do not support native \`value\`.`,
+    )
+  }
   if ('transfer' in call) {
+    if ('to' in call || 'data' in call) {
+      throw new Error(`${context}: use either \`transfer\` or raw calldata.`)
+    }
     const { token, to, amount } = (call.transfer ?? {}) as Record<
       string,
       unknown
     >
-    if (typeof token !== 'string' || token === '') {
+    if (
+      typeof token !== 'string' ||
+      !token.trim() ||
+      (token.startsWith('0x') && !isAddress(token))
+    ) {
       throw new Error(
         `${context}: \`transfer.token\` must be a symbol or address.`,
       )
@@ -99,8 +111,8 @@ const validateExecutionCall = (call: unknown, context: string): void => {
   if (typeof to !== 'string' || !isAddress(to)) {
     throw new Error(`${context}: \`to\` must be an address.`)
   }
-  if (typeof data !== 'string' || !isHex(data)) {
-    throw new Error(`${context}: \`data\` must be 0x-prefixed hex.`)
+  if (typeof data !== 'string' || !isHex(data) || data.length % 2 !== 0) {
+    throw new Error(`${context}: \`data\` must be 0x-prefixed hex bytes.`)
   }
 }
 
@@ -113,7 +125,7 @@ const validateExecutionIntent = (
       `${context}: a fixture has either \`calls\` (execution) or \`targetChain\` (token route), not both.`,
     )
   }
-  if (typeof intent.chain !== 'string' || intent.chain === '') {
+  if (typeof intent.chain !== 'string' || !intent.chain.trim()) {
     throw new Error(`${context}: \`chain\` must be a chain name.`)
   }
   if (!Array.isArray(intent.calls) || intent.calls.length === 0) {
@@ -124,7 +136,10 @@ const validateExecutionIntent = (
   })
 }
 
-const validateIntent = (intent: unknown, context: string): void => {
+function validateIntent(
+  intent: unknown,
+  context: string,
+): asserts intent is Fixture {
   if (!intent || typeof intent !== 'object') {
     throw new Error(`${context}: intent must be an object.`)
   }
@@ -133,8 +148,17 @@ const validateIntent = (intent: unknown, context: string): void => {
     throw new Error(`${context}: \`orch\` must be v1 or v2.`)
   }
   if ('calls' in intent) {
-    validateExecutionIntent(intent as Record<string, unknown>, context)
+    validateExecutionIntent(intent, context)
     return
+  }
+  if (
+    !('targetChain' in intent) ||
+    typeof intent.targetChain !== 'string' ||
+    !intent.targetChain.trim()
+  ) {
+    throw new Error(
+      `${context}: expected a token route with \`targetChain\` or an execution fixture with \`calls\`.`,
+    )
   }
   validateSettlementLayers(
     (intent as { settlementLayers?: unknown }).settlementLayers,
@@ -149,13 +173,14 @@ export const readIntentFile = (filePath: string): LoadedFixture[] => {
     const data = fs.readFileSync(filePath, 'utf-8')
     const parsed = JSON.parse(data)
     const intents: unknown[] = parsed?.intentList ?? [parsed]
-    for (let i = 0; i < intents.length; i++) {
-      validateIntent(intents[i], `${filePath}[${i}]`)
+    if (!Array.isArray(intents)) {
+      throw new Error(`${filePath}: \`intentList\` must be an array.`)
     }
-    return intents.map((fixture, i) => ({
-      fixture: fixture as Fixture,
-      source: `${filePath}[${i}]`,
-    }))
+    return intents.map((fixture: unknown, i) => {
+      const source = `${filePath}[${i}]`
+      validateIntent(fixture, source)
+      return { fixture, source }
+    })
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new Error(`Invalid JSON in ${filePath}: ${error.message}`)
@@ -778,6 +803,29 @@ export const getReplayParams = async () => {
     console.log(`Total intents selected: ${parsedIntents.length}`)
   }
 
+  const environment = await parseEnvironment()
+  const orchestrator = parseOrchestrator(environment)
+  const { intents, executions, refusals } = selectFixtures(
+    parsedIntents,
+    orchestrator,
+  )
+  if (directFile && refusals.length > 0) {
+    for (const refusal of refusals) console.error(`Error: ${refusal}`)
+    process.exit(1)
+  }
+  for (const refusal of refusals) console.log(`Skipping ${refusal}`)
+  if (executions.length > 0) {
+    console.error(
+      'Error: orchestrator v2 cannot submit execution fixtures yet.',
+    )
+    process.exitCode = 1
+    return
+  }
+  if (intents.length === 0) {
+    console.log(`ran 0, skipped ${refusals.length}`)
+    return
+  }
+
   const autoAsyncMode = args.includes('--async')
   let autoAsyncDuration: string | undefined
   if (autoAsyncMode) {
@@ -786,7 +834,7 @@ export const getReplayParams = async () => {
 
   let asyncMode = autoAsyncMode
   let delay = autoAsyncDuration || '2500'
-  if (parsedIntents.length > 1 && !asyncMode) {
+  if (intents.length > 1 && !asyncMode) {
     asyncMode = await select({
       message: 'Do you want to replay intents in parallel / asynchronously?',
       choices: [
@@ -802,21 +850,6 @@ export const getReplayParams = async () => {
         default: '2500',
       })
     }
-  }
-
-  const environment = await parseEnvironment()
-  const orchestrator = parseOrchestrator(environment)
-  const { intents, refusals } = selectFixtures(parsedIntents, orchestrator)
-  if (directFile && refusals.length > 0) {
-    for (const refusal of refusals) console.error(`Error: ${refusal}`)
-    process.exit(1)
-  }
-  for (const refusal of refusals) console.log(`Skipping ${refusal}`)
-  if (orchestrator === 'v2') {
-    console.error(
-      'Error: orchestrator v2 cannot submit execution fixtures yet.',
-    )
-    process.exit(1)
   }
 
   const isExecutionModeSet = args.includes('--mode')

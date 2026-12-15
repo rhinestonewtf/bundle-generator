@@ -8,6 +8,7 @@ import { processIntent } from './main.js'
 
 export const main = async () => {
   const replayParams = await getReplayParams()
+  if (!replayParams) return
   const { intents } = replayParams
 
   const driver = await createV1Driver(
@@ -15,28 +16,24 @@ export const main = async () => {
     replayParams.accountType,
   )
 
-  for (let i = 0; i < intents.length; i++) {
-    const intent = intents[i]
-    if (!replayParams.asyncMode) {
-      await processIntent(
-        intent,
-        replayParams.environment,
-        replayParams.executionMode,
-        driver,
-        replayParams.verbose,
-        replayParams.quoteSelection,
+  const pending: Promise<unknown>[] = []
+  for (const [i, intent] of intents.entries()) {
+    const run = processIntent(
+      intent,
+      replayParams.environment,
+      replayParams.executionMode,
+      driver,
+      replayParams.verbose,
+      replayParams.quoteSelection,
+    )
+    if (replayParams.asyncMode) {
+      pending.push(
+        run.catch((error) => {
+          console.error('Intent execution failed:', error)
+        }),
       )
     } else {
-      processIntent(
-        intent,
-        replayParams.environment,
-        replayParams.executionMode,
-        driver,
-        replayParams.verbose,
-        replayParams.quoteSelection,
-      ).catch((error) => {
-        console.error('Intent execution failed:', error)
-      })
+      await run
     }
 
     if (i < intents.length - 1) {
@@ -46,6 +43,7 @@ export const main = async () => {
     }
   }
 
+  await Promise.all(pending)
   if (replayParams.skipped !== undefined) {
     console.log(`ran ${intents.length}, skipped ${replayParams.skipped}`)
   }
