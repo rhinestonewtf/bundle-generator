@@ -20,10 +20,14 @@ const quote = fc.record({
 })
 
 test('v1 preserves each quote’s identity and fees through selection and signing', async (t) => {
-  t.mock.property(process, 'env', {
+  const environment = process.env
+  t.after(() => {
+    process.env = environment
+  })
+  process.env = {
     DEV_API_KEY: 'offline',
     OWNER_PRIVATE_KEY: generatePrivateKey(),
-  })
+  }
   await fc.assert(
     fc.asyncProperty(
       fc.uniqueArray(quote, {
