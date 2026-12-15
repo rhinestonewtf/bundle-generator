@@ -44,11 +44,8 @@ export const getOrchestratorUrl = (
   }
 }
 
-export const getEnvironment = (
-  environmentString: string,
-  version: OrchestratorVersion,
-): Environment => {
-  const url = getOrchestratorUrl(environmentString, version)
+export const getEnvironment = (environmentString: string): Environment => {
+  const url = getOrchestratorUrl(environmentString, 'v1')
   switch (environmentString) {
     case 'prod':
       return {

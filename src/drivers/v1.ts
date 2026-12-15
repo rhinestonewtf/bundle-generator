@@ -18,7 +18,7 @@ export const createRhinestoneAccount = async (
   accountType: 'smart' | 'eoa' = 'smart',
 ) => {
   const owner = privateKeyToAccount(process.env.OWNER_PRIVATE_KEY! as Hex)
-  const environment = getEnvironment(environmentString, 'v1')
+  const environment = getEnvironment(environmentString)
   const rhinestone = new RhinestoneSDK({
     apiKey: environment.apiKey,
     endpointUrl: environment.url,

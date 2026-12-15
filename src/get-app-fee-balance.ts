@@ -20,7 +20,7 @@ export const main = async () => {
     process.exit(1)
   }
 
-  const environment = getEnvironment(environmentString, 'v1')
+  const environment = getEnvironment(environmentString)
   const sdk = new RhinestoneSDK({
     apiKey: environment.apiKey,
     endpointUrl: environment.url,
