@@ -97,7 +97,6 @@ export const collectUserInput = async (): Promise<{
   intent: Intent
   saveAsFileName?: string
   environment: string
-  orchestrator: OrchestratorVersion
   executionMode: string
 }> => {
   const environment = await select({
@@ -108,7 +107,7 @@ export const collectUserInput = async (): Promise<{
       { name: 'Local', value: 'local' },
     ],
   })
-  const orchestrator = parseOrchestrator(environment)
+  requireV1(environment)
 
   const normalizeName = (str: string) => str.replace(/ /g, '')
   const uniqueViemChains = Object.values(viemChains).reduce((acc, chain) => {
@@ -465,7 +464,6 @@ export const collectUserInput = async (): Promise<{
     },
     saveAsFileName,
     environment,
-    orchestrator,
     executionMode,
   }
 }
@@ -548,6 +546,15 @@ export const parseOrchestrator = (environment: string): OrchestratorVersion => {
   }
   console.log(`Orchestrator ${value}: ${url}`)
   return value
+}
+
+export const requireV1 = (environment: string) => {
+  if (parseOrchestrator(environment) === 'v2') {
+    console.error(
+      'Error: this command requires --orch v1. Orchestrator v2 support is not available yet.',
+    )
+    process.exit(1)
+  }
 }
 
 const VALID_NETWORK_TYPES = ['mainnet', 'testnet'] as const
@@ -700,7 +707,7 @@ export const getReplayParams = async () => {
   }
 
   const environment = await parseEnvironment()
-  const orchestrator = parseOrchestrator(environment)
+  requireV1(environment)
 
   const isExecutionModeSet = args.includes('--mode')
   let executionMode: string
@@ -738,7 +745,6 @@ export const getReplayParams = async () => {
     asyncMode,
     msBetweenBundles: parseInt(delay, 10),
     environment,
-    orchestrator,
     executionMode,
     verbose,
     accountType,

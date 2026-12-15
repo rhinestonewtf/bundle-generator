@@ -65,22 +65,15 @@ pnpm check:fix
 Every command except `pnpm new` takes `--env <prod|dev|local>` and prompts if
 omitted; `pnpm new` always prompts.
 
-Every command, `pnpm new` included, takes `--orch <v1|v2>`, falling back to
-`ORCH_VERSION`, then `v1`; it never prompts. Each run prints the version and
-host. v2 is dev only: `--env prod` (not public) and `--env local`
-(its `POST /intents` only runs in the cluster) are refused, as are `balance`
-and `app-fee-balance`, which read v1-only endpoints.
-
 ## Key files
 
 | path | what |
 |---|---|
 | `src/cli.ts` | Prompts, argument parsing, and **intent-file validation** |
 | `src/main.ts` | The actual run: route → sign → submit → execute → index, with timing |
-| `src/drivers/` | The orchestrator behind a `Driver` (`types.ts`) for `new`/`replay`/`address`, picked by `--orch` in `index.ts`; `v1.ts` wraps `@rhinestone/sdk` |
 | `src/new-intent.ts`, `src/existing-intent.ts` | Entry points for `pnpm new` / `pnpm replay` |
 | `src/types.ts` | The intent file schema — the authoritative shape |
-| `src/utils/environments.ts` | The three environments, which API key each needs, and the orchestrator host per version |
+| `src/utils/environments.ts` | The three environments and which API key each needs |
 | `src/funding.ts` | `LOCAL_TESTNET` anvil funding via storage-slot writes |
 | `intents/` | Saved intents — **gitignored**, so they are yours alone |
 
