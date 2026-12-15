@@ -2,11 +2,10 @@ import type { Driver } from './types.js'
 
 const notImplemented = (): never => {
   throw new Error(
-    'The orchestrator v2 driver is not implemented yet (RHI-9729).',
+    'This version cannot submit to orchestrator v2 yet. Use --orch v1 for token routes.',
   )
 }
 
-/** Orchestrator v2. A stub until RHI-9729. */
 export const createV2Driver = async (): Promise<Driver> => ({
   check: () => undefined,
   address: notImplemented,

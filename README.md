@@ -29,10 +29,11 @@ Every command takes `--orch <v1|v2>`, falling back to `ORCH_VERSION`, then `v1`.
 
 | | `v1` | `v2` |
 |---|---|---|
-| `prod` | `https://v1.orchestrator.rhinestone.dev` | refused: not public yet (RHI-9712) |
+| `prod` | `https://v1.orchestrator.rhinestone.dev` | refused: not public yet |
 | `dev` | `https://dev.v1.orchestrator.rhinestone.dev` | `https://dev.v2.orchestrator.rhinestone.dev` |
 | `local` | `http://localhost:3000` | refused: `POST /intents` only runs in the cluster |
 
+The CLI resolves the v2 host, but v2 submission and account lookup are not available yet.
 `balance` and `app-fee-balance` read v1-only endpoints and refuse `--orch v2`.
 
 ## Commands

@@ -1,7 +1,6 @@
-import { select } from '@inquirer/prompts'
 import { RhinestoneSDK } from '@rhinestone/sdk'
 import { config } from 'dotenv'
-import { parseOrchestrator } from './cli.js'
+import { parseEnvironment, parseOrchestrator } from './cli.js'
 import { getEnvironment } from './utils/environments.js'
 
 config()
@@ -12,17 +11,7 @@ config()
 // account, so this talks to the SDK instance directly. Supports
 // `--env <local|dev|prod>` non-interactively, else prompts.
 export const main = async () => {
-  const args = process.argv
-  const environmentString = args.includes('--env')
-    ? args[args.indexOf('--env') + 1]
-    : await select({
-        message: 'Select the environment to use',
-        choices: [
-          { name: 'Prod', value: 'prod' },
-          { name: 'Dev', value: 'dev' },
-          { name: 'Local', value: 'local' },
-        ],
-      })
+  const environmentString = await parseEnvironment()
 
   if (parseOrchestrator(environmentString) === 'v2') {
     console.error(

@@ -527,24 +527,14 @@ export const parseEnvironment = async (): Promise<string> => {
   })
 }
 
-const VALID_ORCHESTRATOR_VERSIONS = ['v1', 'v2'] as const
-
-const isOrchestratorVersion = (v: string): v is OrchestratorVersion =>
-  (VALID_ORCHESTRATOR_VERSIONS as readonly string[]).includes(v)
-
-/**
- * Resolve the orchestrator version from `--orch`, then `ORCH_VERSION`, then
- * `v1` (never prompts), and print it with its host for `environment`. Exits
- * on an unknown version or a combination that has no host.
- */
 export const parseOrchestrator = (environment: string): OrchestratorVersion => {
   const isFlagSet = process.argv.includes('--orch')
   const value = isFlagSet
     ? getFlagValue('--orch')
     : (process.env.ORCH_VERSION ?? 'v1')
-  if (!value || !isOrchestratorVersion(value)) {
+  if (value !== 'v1' && value !== 'v2') {
     console.error(
-      `Error: ${isFlagSet ? '--orch' : 'ORCH_VERSION'} must be one of ${VALID_ORCHESTRATOR_VERSIONS.join(', ')}, got '${value ?? ''}'`,
+      `Error: ${isFlagSet ? '--orch' : 'ORCH_VERSION'} must be v1 or v2, got '${value ?? ''}'`,
     )
     process.exit(1)
   }

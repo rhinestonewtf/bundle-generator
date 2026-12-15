@@ -16,7 +16,6 @@ const readApiKey = (envVar: string, environment: string): string => {
   return value
 }
 
-/** The orchestrator host for an environment and version; throws why there is none. */
 export const getOrchestratorUrl = (
   environmentString: string,
   version: OrchestratorVersion,
@@ -25,7 +24,7 @@ export const getOrchestratorUrl = (
     case 'prod':
       if (version === 'v2') {
         throw new Error(
-          'orchestrator v2 is not public on prod yet (RHI-9712); use --env dev.',
+          'orchestrator v2 is not public on prod yet; use --env dev.',
         )
       }
       return 'https://v1.orchestrator.rhinestone.dev'
@@ -36,7 +35,7 @@ export const getOrchestratorUrl = (
     case 'local':
       if (version === 'v2') {
         throw new Error(
-          'orchestrator v2 has no local host: its POST /intents needs auth-service and relayer-market, so it only runs in the cluster; use --env dev.',
+          'orchestrator v2 only accepts POST /intents in the cluster; use --env dev.',
         )
       }
       return 'http://localhost:3000'
