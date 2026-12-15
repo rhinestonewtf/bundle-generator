@@ -2,10 +2,15 @@ import * as fs from 'node:fs'
 import path from 'node:path'
 import { checkbox, confirm, input, select } from '@inquirer/prompts'
 import type { SettlementLayerFilter } from '@rhinestone/sdk'
-import { type Chain, type Hex, isAddress, parseUnits } from 'viem'
+import { type Chain, type Hex, isAddress, isHex, parseUnits } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import * as viemChains from 'viem/chains'
-import type { Intent } from './types.js'
+import {
+  type ExecutionIntent,
+  type Fixture,
+  type Intent,
+  isExecutionIntent,
+} from './types.js'
 import {
   getOrchestratorUrl,
   type OrchestratorVersion,
@@ -66,9 +71,70 @@ const validateSettlementLayers = (raw: unknown, context: string): void => {
   }
 }
 
+const validateExecutionCall = (call: unknown, context: string): void => {
+  if (!call || typeof call !== 'object') {
+    throw new Error(`${context}: call must be an object.`)
+  }
+  if ('transfer' in call) {
+    const { token, to, amount } = (call.transfer ?? {}) as Record<
+      string,
+      unknown
+    >
+    if (typeof token !== 'string' || token === '') {
+      throw new Error(
+        `${context}: \`transfer.token\` must be a symbol or address.`,
+      )
+    }
+    if (typeof to !== 'string' || !isAddress(to)) {
+      throw new Error(`${context}: \`transfer.to\` must be an address.`)
+    }
+    if (typeof amount !== 'string' || !/^\d+(\.\d+)?$/.test(amount)) {
+      throw new Error(
+        `${context}: \`transfer.amount\` must be a decimal string, e.g. "1.5".`,
+      )
+    }
+    return
+  }
+  const { to, data } = call as Record<string, unknown>
+  if (typeof to !== 'string' || !isAddress(to)) {
+    throw new Error(`${context}: \`to\` must be an address.`)
+  }
+  if (typeof data !== 'string' || !isHex(data)) {
+    throw new Error(`${context}: \`data\` must be 0x-prefixed hex.`)
+  }
+}
+
+const validateExecutionIntent = (
+  intent: Record<string, unknown>,
+  context: string,
+): void => {
+  if ('targetChain' in intent) {
+    throw new Error(
+      `${context}: a fixture has either \`calls\` (execution) or \`targetChain\` (token route), not both.`,
+    )
+  }
+  if (typeof intent.chain !== 'string' || intent.chain === '') {
+    throw new Error(`${context}: \`chain\` must be a chain name.`)
+  }
+  if (!Array.isArray(intent.calls) || intent.calls.length === 0) {
+    throw new Error(`${context}: \`calls\` must be a non-empty array.`)
+  }
+  intent.calls.forEach((call, i) => {
+    validateExecutionCall(call, `${context}.calls[${i}]`)
+  })
+}
+
 const validateIntent = (intent: unknown, context: string): void => {
   if (!intent || typeof intent !== 'object') {
     throw new Error(`${context}: intent must be an object.`)
+  }
+  const { orch } = intent as { orch?: unknown }
+  if (orch !== undefined && orch !== 'v1' && orch !== 'v2') {
+    throw new Error(`${context}: \`orch\` must be v1 or v2.`)
+  }
+  if ('calls' in intent) {
+    validateExecutionIntent(intent as Record<string, unknown>, context)
+    return
   }
   validateSettlementLayers(
     (intent as { settlementLayers?: unknown }).settlementLayers,
@@ -76,7 +142,9 @@ const validateIntent = (intent: unknown, context: string): void => {
   )
 }
 
-const readIntentFile = (filePath: string) => {
+type LoadedFixture = { fixture: Fixture; source: string }
+
+export const readIntentFile = (filePath: string): LoadedFixture[] => {
   try {
     const data = fs.readFileSync(filePath, 'utf-8')
     const parsed = JSON.parse(data)
@@ -84,13 +152,45 @@ const readIntentFile = (filePath: string) => {
     for (let i = 0; i < intents.length; i++) {
       validateIntent(intents[i], `${filePath}[${i}]`)
     }
-    return parsed
+    return intents.map((fixture, i) => ({
+      fixture: fixture as Fixture,
+      source: `${filePath}[${i}]`,
+    }))
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new Error(`Invalid JSON in ${filePath}: ${error.message}`)
     }
     throw error
   }
+}
+
+export const selectFixtures = (
+  fixtures: LoadedFixture[],
+  orchestrator: OrchestratorVersion,
+) => {
+  const intents: Intent[] = []
+  const executions: ExecutionIntent[] = []
+  const refusals: string[] = []
+  for (const { fixture, source } of fixtures) {
+    if (fixture.orch && fixture.orch !== orchestrator) {
+      refusals.push(`${source}: pinned to --orch ${fixture.orch}`)
+    } else if (!isExecutionIntent(fixture)) {
+      if (orchestrator === 'v1') {
+        intents.push(fixture)
+      } else {
+        refusals.push(
+          `${source}: orchestrator v2 has no quotes, so it cannot run token-route fixtures; use --orch v1`,
+        )
+      }
+    } else if (orchestrator === 'v2') {
+      executions.push(fixture)
+    } else {
+      refusals.push(
+        `${source}: orchestrator v1 cannot run execution fixtures ({ chain, calls })`,
+      )
+    }
+  }
+  return { intents, executions, refusals }
 }
 
 export const collectUserInput = async (): Promise<{
@@ -619,7 +719,7 @@ export const getReplayParams = async () => {
     return true
   })
 
-  let parsedIntents: Intent[] = []
+  let parsedIntents: LoadedFixture[] = []
 
   if (directFile) {
     const jsonFilename = directFile.endsWith('.json')
@@ -632,8 +732,7 @@ export const getReplayParams = async () => {
       process.exit(1)
     }
 
-    const data = readIntentFile(filePath)
-    parsedIntents = data.intentList ? data.intentList : [data]
+    parsedIntents = readIntentFile(filePath)
 
     console.log(`Loaded ${parsedIntents.length} intent(s) from ${filePath}`)
   } else {
@@ -641,10 +740,9 @@ export const getReplayParams = async () => {
       .readdirSync('intents')
       .filter((file) => file.endsWith('.json'))
 
-    const fileIntentsMap = new Map<string, Intent[]>()
+    const fileIntentsMap = new Map<string, LoadedFixture[]>()
     const intentsList = files.map((file) => {
-      const data = readIntentFile(path.join('intents', file))
-      const intents: Intent[] = data.intentList ? data.intentList : [data]
+      const intents = readIntentFile(path.join('intents', file))
       fileIntentsMap.set(file, intents)
       return { file, count: intents.length }
     })
@@ -707,7 +805,19 @@ export const getReplayParams = async () => {
   }
 
   const environment = await parseEnvironment()
-  requireV1(environment)
+  const orchestrator = parseOrchestrator(environment)
+  const { intents, refusals } = selectFixtures(parsedIntents, orchestrator)
+  if (directFile && refusals.length > 0) {
+    for (const refusal of refusals) console.error(`Error: ${refusal}`)
+    process.exit(1)
+  }
+  for (const refusal of refusals) console.log(`Skipping ${refusal}`)
+  if (orchestrator === 'v2') {
+    console.error(
+      'Error: orchestrator v2 cannot submit execution fixtures yet.',
+    )
+    process.exit(1)
+  }
 
   const isExecutionModeSet = args.includes('--mode')
   let executionMode: string
@@ -741,7 +851,8 @@ export const getReplayParams = async () => {
   }
 
   return {
-    intents: parsedIntents,
+    intents,
+    skipped: directFile ? undefined : refusals.length,
     asyncMode,
     msBetweenBundles: parseInt(delay, 10),
     environment,

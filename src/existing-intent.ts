@@ -45,6 +45,10 @@ export const main = async () => {
       )
     }
   }
+
+  if (replayParams.skipped !== undefined) {
+    console.log(`ran ${intents.length}, skipped ${replayParams.skipped}`)
+  }
 }
 
 main()

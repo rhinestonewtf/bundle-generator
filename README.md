@@ -121,6 +121,23 @@ Intents are stored in `intents/*.json`. A file contains either a single intent o
 | `feeAsset` | `string` | no | Fee token symbol or address (e.g. `"USDC"`) |
 | `destinationOps` | `boolean` | no | Whether to include target chain executions (default: `true`) |
 | `auxiliaryFunds` | `Record<chain, Record<token, amount>>` | no | Off-chain balances for route-finding |
+| `orch` | `"v1" \| "v2"` | no | Pin the intent to one orchestrator version; skipped or refused under the other |
+
+### Execution fixtures
+
+An entry with `calls` instead of `targetChain` executes those calls on `chain` from the account, with no token route. A call is raw calldata or a `transfer` of an ERC-20 token from the account. `orch` works here too.
+
+```json
+{
+  "chain": "Base",
+  "calls": [
+    { "transfer": { "token": "USDC", "to": "0x...", "amount": "0.01" } },
+    { "to": "0x...", "data": "0x..." }
+  ]
+}
+```
+
+Token routes need quotes, so only `--orch v1` runs them. Only `--orch v2` accepts execution fixtures, and it cannot submit them yet. An intent the chosen version cannot run fails a named file with exit 1; under `--all` or a selection it is skipped, and the run ends with `ran N, skipped M`. Both happen before funding or any network call.
 
 ### `sourceAssets` formats
 
