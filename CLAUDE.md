@@ -71,7 +71,6 @@ omitted; `pnpm new` always prompts.
 |---|---|
 | `src/cli.ts` | Prompts, argument parsing, and **intent-file validation** |
 | `src/main.ts` | The actual run: route → sign → submit → execute → index, with timing |
-| `src/drivers/` | The orchestrator behind a `Driver` (`types.ts`) for `new`/`replay`/`address`; `v1.ts` wraps `@rhinestone/sdk` |
 | `src/new-intent.ts`, `src/existing-intent.ts` | Entry points for `pnpm new` / `pnpm replay` |
 | `src/types.ts` | The intent file schema — the authoritative shape |
 | `src/utils/environments.ts` | The three environments and which API key each needs |

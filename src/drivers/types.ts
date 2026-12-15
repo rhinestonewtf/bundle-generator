@@ -15,7 +15,6 @@ export type Call = {
 
 export type AuxiliaryFunds = Record<number, Record<Address, bigint>>
 
-/** A token-route intent, resolved to chains and token addresses. */
 export type RouteRequest = {
   sourceChains?: Chain[]
   targetChain: Chain | DestinationChainWithId
@@ -38,25 +37,21 @@ export type Route = {
   fillTimeSeconds: number
   feesUsd: number
   appFeeUsd: number
-  /** Printed per route by `--verbose`. */
   details: unknown
 }
 
 export type Prepared<Transaction = unknown> = {
   best: Route
   routes: Route[]
-  /** Printed by `--mode route`. */
   quotes: unknown
   transaction: Transaction
 }
 
-/** One orchestrator version, as `processIntent` drives it. */
 export interface Driver<
   Transaction = unknown,
   Signed = unknown,
   Submitted = unknown,
 > {
-  /** Why this driver cannot run `intent`, or undefined. No network. */
   check(intent: Intent): string | undefined
   address(): Address
   prepare(request: RouteRequest): Promise<Prepared<Transaction>>
