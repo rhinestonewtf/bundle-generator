@@ -1,6 +1,11 @@
 import { config } from 'dotenv'
 import { formatUnits } from 'viem'
-import { parseAccountType, parseEnvironment, parseNetworkType } from './cli.js'
+import {
+  parseAccountType,
+  parseEnvironment,
+  parseNetworkType,
+  parseOrchestrator,
+} from './cli.js'
 import { createRhinestoneAccount } from './drivers/v1.js'
 import { getChainById } from './utils/chains.js'
 
@@ -8,6 +13,12 @@ config()
 
 export const main = async () => {
   const environmentString = await parseEnvironment()
+  if (parseOrchestrator(environmentString) === 'v2') {
+    console.error(
+      'Error: pnpm balance reads the orchestrator v1 portfolio; v2 has no portfolio endpoint. Use --orch v1.',
+    )
+    process.exit(1)
+  }
 
   const networkType = await parseNetworkType()
 

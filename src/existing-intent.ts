@@ -3,15 +3,16 @@ import { config } from 'dotenv'
 config()
 
 import { getReplayParams } from './cli.js'
-import { createV1Driver } from './drivers/v1.js'
+import { createDriver } from './drivers/index.js'
 import { processIntent } from './main.js'
 
 export const main = async () => {
   const replayParams = await getReplayParams()
   const { intents } = replayParams
 
-  const driver = await createV1Driver(
+  const driver = await createDriver(
     replayParams.environment,
+    replayParams.orchestrator,
     replayParams.accountType,
   )
 

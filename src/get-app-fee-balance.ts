@@ -1,6 +1,7 @@
 import { select } from '@inquirer/prompts'
 import { RhinestoneSDK } from '@rhinestone/sdk'
 import { config } from 'dotenv'
+import { parseOrchestrator } from './cli.js'
 import { getEnvironment } from './utils/environments.js'
 
 config()
@@ -23,7 +24,14 @@ export const main = async () => {
         ],
       })
 
-  const environment = getEnvironment(environmentString)
+  if (parseOrchestrator(environmentString) === 'v2') {
+    console.error(
+      'Error: pnpm app-fee-balance reads the orchestrator v1 app-fee balance; v2 has no app-fee endpoint. Use --orch v1.',
+    )
+    process.exit(1)
+  }
+
+  const environment = getEnvironment(environmentString, 'v1')
   const sdk = new RhinestoneSDK({
     apiKey: environment.apiKey,
     endpointUrl: environment.url,

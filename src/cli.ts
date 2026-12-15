@@ -6,6 +6,10 @@ import { type Chain, type Hex, isAddress, parseUnits } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import * as viemChains from 'viem/chains'
 import type { Intent } from './types.js'
+import {
+  getOrchestratorUrl,
+  type OrchestratorVersion,
+} from './utils/environments.js'
 import { getDecimals } from './utils/tokens.js'
 
 type IncludeSettlementLayer = Extract<
@@ -93,6 +97,7 @@ export const collectUserInput = async (): Promise<{
   intent: Intent
   saveAsFileName?: string
   environment: string
+  orchestrator: OrchestratorVersion
   executionMode: string
 }> => {
   const environment = await select({
@@ -103,6 +108,7 @@ export const collectUserInput = async (): Promise<{
       { name: 'Local', value: 'local' },
     ],
   })
+  const orchestrator = parseOrchestrator(environment)
 
   const normalizeName = (str: string) => str.replace(/ /g, '')
   const uniqueViemChains = Object.values(viemChains).reduce((acc, chain) => {
@@ -459,6 +465,7 @@ export const collectUserInput = async (): Promise<{
     },
     saveAsFileName,
     environment,
+    orchestrator,
     executionMode,
   }
 }
@@ -520,6 +527,39 @@ export const parseEnvironment = async (): Promise<string> => {
   })
 }
 
+const VALID_ORCHESTRATOR_VERSIONS = ['v1', 'v2'] as const
+
+const isOrchestratorVersion = (v: string): v is OrchestratorVersion =>
+  (VALID_ORCHESTRATOR_VERSIONS as readonly string[]).includes(v)
+
+/**
+ * Resolve the orchestrator version from `--orch`, then `ORCH_VERSION`, then
+ * `v1` (never prompts), and print it with its host for `environment`. Exits
+ * on an unknown version or a combination that has no host.
+ */
+export const parseOrchestrator = (environment: string): OrchestratorVersion => {
+  const isFlagSet = process.argv.includes('--orch')
+  const value = isFlagSet
+    ? getFlagValue('--orch')
+    : (process.env.ORCH_VERSION ?? 'v1')
+  if (!value || !isOrchestratorVersion(value)) {
+    console.error(
+      `Error: ${isFlagSet ? '--orch' : 'ORCH_VERSION'} must be one of ${VALID_ORCHESTRATOR_VERSIONS.join(', ')}, got '${value ?? ''}'`,
+    )
+    process.exit(1)
+  }
+
+  let url: string
+  try {
+    url = getOrchestratorUrl(environment, value)
+  } catch (error) {
+    console.error(`Error: ${(error as Error).message}`)
+    process.exit(1)
+  }
+  console.log(`Orchestrator ${value}: ${url}`)
+  return value
+}
+
 const VALID_NETWORK_TYPES = ['mainnet', 'testnet'] as const
 type NetworkTypeValue = (typeof VALID_NETWORK_TYPES)[number]
 
@@ -572,6 +612,7 @@ export const getReplayParams = async () => {
     '--env',
     '--account-type',
     '--quote',
+    '--orch',
   ])
   const slicedArgs = args.slice(2)
   const directFile = slicedArgs.find((arg, i) => {
@@ -669,6 +710,7 @@ export const getReplayParams = async () => {
   }
 
   const environment = await parseEnvironment()
+  const orchestrator = parseOrchestrator(environment)
 
   const isExecutionModeSet = args.includes('--mode')
   let executionMode: string
@@ -706,6 +748,7 @@ export const getReplayParams = async () => {
     asyncMode,
     msBetweenBundles: parseInt(delay, 10),
     environment,
+    orchestrator,
     executionMode,
     verbose,
     accountType,

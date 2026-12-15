@@ -4,7 +4,7 @@ config()
 
 import * as fs from 'node:fs'
 import { collectUserInput, parseAccountType, showUserAccount } from './cli.js'
-import { createV1Driver } from './drivers/v1.js'
+import { createDriver } from './drivers/index.js'
 import { processIntent } from './main.js'
 
 export const main = async () => {
@@ -12,11 +12,16 @@ export const main = async () => {
     intent,
     saveAsFileName,
     environment: environmentString,
+    orchestrator,
     executionMode,
   } = await collectUserInput()
 
   const accountType = parseAccountType()
-  const driver = await createV1Driver(environmentString, accountType)
+  const driver = await createDriver(
+    environmentString,
+    orchestrator,
+    accountType,
+  )
   const address = driver.address()
   await showUserAccount(address)
 

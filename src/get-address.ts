@@ -1,14 +1,19 @@
 import { config } from 'dotenv'
-import { parseAccountType, parseEnvironment } from './cli.js'
-import { createV1Driver } from './drivers/v1.js'
+import { parseAccountType, parseEnvironment, parseOrchestrator } from './cli.js'
+import { createDriver } from './drivers/index.js'
 
 config()
 
 export const main = async () => {
   const environmentString = await parseEnvironment()
+  const orchestrator = parseOrchestrator(environmentString)
 
   const accountType = parseAccountType()
-  const driver = await createV1Driver(environmentString, accountType)
+  const driver = await createDriver(
+    environmentString,
+    orchestrator,
+    accountType,
+  )
 
   const address = driver.address()
   console.log(`Account address: ${address} (${accountType})`)
