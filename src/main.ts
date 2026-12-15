@@ -1,11 +1,5 @@
 import { select } from '@inquirer/prompts'
 import {
-  type AuxiliaryFunds,
-  type PreparedQuotes,
-  RhinestoneSDK,
-  type Transaction,
-} from '@rhinestone/sdk'
-import {
   type Address,
   createPublicClient,
   encodeFunctionData,
@@ -16,7 +10,14 @@ import {
   parseUnits,
   zeroAddress,
 } from 'viem'
-import { privateKeyToAccount } from 'viem/accounts'
+import type {
+  AuxiliaryFunds,
+  Call,
+  Driver,
+  Prepared,
+  Route,
+  RouteRequest,
+} from './drivers/types.js'
 import { fundAccount } from './funding.js'
 import {
   getAllOperations,
@@ -32,10 +33,7 @@ import {
   getEvmChain,
   getLocalForkRpcUrl,
   isNonEvmChain,
-  SDK_RPC_OVERRIDES,
-  toSdkDestinationChain,
 } from './utils/chains.js'
-import { getEnvironment } from './utils/environments.js'
 import { loadRegistry } from './utils/registry.js'
 import {
   convertTokenAmount,
@@ -275,85 +273,38 @@ const extractFundingTokens = (sourceAssets: SourceAssets): string[] => {
   return [...new Set(Object.values(sourceAssets).flat())]
 }
 
-export const createRhinestoneAccount = async (
-  environmentString: string,
-  accountType: 'smart' | 'eoa' = 'smart',
-) => {
-  const owner = privateKeyToAccount(process.env.OWNER_PRIVATE_KEY! as Hex)
-  const environment = getEnvironment(environmentString)
-  const rhinestone = new RhinestoneSDK({
-    apiKey: environment.apiKey,
-    endpointUrl: environment.url,
-    useDevContracts: environment.useDevContracts,
-    provider: { type: 'custom', urls: SDK_RPC_OVERRIDES },
-  })
-
-  if (accountType === 'eoa') {
-    return rhinestone.createAccount({
-      eoa: owner,
-      account: {
-        type: 'eoa' as const,
-      },
-    })
-  }
-
-  return rhinestone.createAccount({
-    owners: {
-      type: 'ecdsa' as const,
-      accounts: [owner],
-    },
-    // Pinned explicitly rather than left to the SDK default, because the
-    // account address is derived from this descriptor: SDK v2 moved the default
-    // from Nexus 1.2.0 to 1.2.1, which silently re-derives every account to a
-    // new address and shows up as `No balances available` on an account that is
-    // provably funded on-chain. Naming the version means the next default bump
-    // is a visible diff here, not a stranded test account.
-    //
-    // Test float was migrated 1.2.0 → 1.2.1 on 2026-08-06:
-    //   prod 0x5893b690…291CF → 0x5F52cca9…2446c
-    //   dev  0x4326Ae48…1a428 → 0x23c66979…2A4CE
-    account: { type: 'nexus' as const, version: '1.2.1' as const },
-  })
-}
-
-export type RhinestoneAccount = Awaited<
-  ReturnType<typeof createRhinestoneAccount>
->
-
-type Quote = PreparedQuotes['all'][number]
-
-const pickQuoteInteractively = async (
-  quotes: PreparedQuotes,
-): Promise<Quote> => {
-  if (quotes.all.length === 1) {
-    return quotes.all[0]
+const pickQuoteInteractively = async (prepared: Prepared): Promise<Route> => {
+  if (prepared.routes.length === 1) {
+    return prepared.routes[0]
   }
   const choice = await select<string>({
     message: 'Pick a route',
-    choices: quotes.all.map((quote) => {
-      const isBest = quote.intentId === quotes.best.intentId
+    choices: prepared.routes.map((route) => {
+      const isBest = route.intentId === prepared.best.intentId
       return {
-        name: `${isBest ? '*' : ' '} ${quote.settlementLayer} — ${quote.estimatedFillTime.seconds}s — $${quote.cost.fees.total.usd}`,
-        value: quote.intentId,
+        name: `${isBest ? '*' : ' '} ${route.settlementLayer} — ${route.fillTimeSeconds}s — $${route.feesUsd}`,
+        value: route.intentId,
       }
     }),
   })
-  return quotes.all.find((q) => q.intentId === choice) ?? quotes.best
+  return prepared.routes.find((r) => r.intentId === choice) ?? prepared.best
 }
 
 const pickQuote = async (
-  quotes: PreparedQuotes,
+  prepared: Prepared,
   selection: string,
-): Promise<Quote> => {
-  if (selection === 'best') return quotes.best
-  if (selection === 'interactive') return pickQuoteInteractively(quotes)
+): Promise<Route> => {
+  if (selection === 'best') return prepared.best
+  if (selection === 'interactive') return pickQuoteInteractively(prepared)
 
   const layer = selection.toUpperCase()
-  const match = quotes.all.find(
-    (q) => q.settlementLayer.toUpperCase() === layer,
+  const match = prepared.routes.find(
+    (r) => r.settlementLayer.toUpperCase() === layer,
   )
   if (!match) {
-    const available = [...new Set(quotes.all.map((q) => q.settlementLayer))]
+    const available = [
+      ...new Set(prepared.routes.map((r) => r.settlementLayer)),
+    ]
     throw new Error(
       `No route found for settlement layer '${selection}'. Available: ${available.join(', ')}`,
     )
@@ -365,12 +316,12 @@ export const processIntent = async (
   intent: Intent,
   environmentString: string,
   executionMode: string,
-  existingAccount?: RhinestoneAccount,
+  driver: Driver,
   verbose?: boolean,
   quoteSelection: string = 'best',
 ): Promise<IntentResult | undefined> => {
-  const rhinestoneAccount =
-    existingAccount ?? (await createRhinestoneAccount(environmentString))
+  const refusal = driver.check(intent)
+  if (refusal) throw new Error(refusal)
 
   // get the target chain and source chains
   const targetChain = getChain(intent.targetChain)
@@ -380,7 +331,7 @@ export const processIntent = async (
       : []
 
   // fund the account
-  const accountAddress = rhinestoneAccount.getAddress()
+  const accountAddress = driver.address()
   const sourceAssets = presentSourceAssets(intent.sourceAssets)
   const fundingTokens = intent.sourceTokens?.length
     ? intent.sourceTokens
@@ -435,7 +386,7 @@ export const processIntent = async (
   // them, so emit none regardless of `destinationOps`. Without this, the only
   // thing standing between a descriptor target and a pre-route failure is the
   // caller remembering `destinationOps: false` in the fixture.
-  const calls =
+  const calls: Call[] =
     intent.destinationOps === false || isNonEvmChain(targetChain.id)
       ? []
       : targetTokens.length && targetTokens.every(canBuildErc20Transfer)
@@ -542,9 +493,9 @@ export const processIntent = async (
     ? await resolveAuxiliaryFunds(intent.auxiliaryFunds)
     : undefined
 
-  const transactionDetails = {
+  const request: RouteRequest = {
     sourceChains: sourceChains.length > 0 ? sourceChains : undefined,
-    targetChain: toSdkDestinationChain(targetChain),
+    targetChain,
     calls,
     tokenRequests,
     sponsored: intent.sponsored,
@@ -560,13 +511,7 @@ export const processIntent = async (
       : {}),
   }
 
-  // SDK's `Transaction` is a discriminated union (SameChain | CrossChainEvm |
-  // CrossChainNonEvm) keyed on the `targetChain` / `tokenRequests` shape.
-  // The intent JSON we read is permissive and chain-agnostic, so we build a
-  // single shape and let the SDK route it at runtime.
-  const preparedTransaction = await rhinestoneAccount.prepareTransaction(
-    transactionDetails as Transaction,
-  )
+  const prepared = await driver.prepare(request)
 
   const prepareEndTime = Date.now()
   console.log(
@@ -575,36 +520,28 @@ export const processIntent = async (
     }ms`,
   )
 
-  const { best, all } = preparedTransaction.quotes
+  const { best, routes } = prepared
   console.log(
-    `${ts()} Bundle ${bundleLabel}: [1/4] Got ${all.length} route(s); best: ${best.intentId} via ${best.settlementLayer}`,
+    `${ts()} Bundle ${bundleLabel}: [1/4] Got ${routes.length} route(s); best: ${best.intentId} via ${best.settlementLayer}`,
   )
 
   if (verbose) {
     console.log(
-      `${ts()} Bundle ${bundleLabel}: [verbose] all routes (${all.length}):`,
+      `${ts()} Bundle ${bundleLabel}: [verbose] all routes (${routes.length}):`,
     )
-    all.forEach((quote, i) => {
-      const marker = quote.intentId === best.intentId ? '*' : ' '
+    routes.forEach((route, i) => {
+      const marker = route.intentId === best.intentId ? '*' : ' '
       console.log(
-        `${ts()} Bundle ${bundleLabel}: [verbose] ${marker} [${i}] ${quote.settlementLayer} (intentId=${quote.intentId}, fillTime=${quote.estimatedFillTime.seconds}s, fees=$${quote.cost.fees.total.usd})`,
+        `${ts()} Bundle ${bundleLabel}: [verbose] ${marker} [${i}] ${route.settlementLayer} (intentId=${route.intentId}, fillTime=${route.fillTimeSeconds}s, fees=$${route.feesUsd})`,
       )
       console.log(
-        `${ts()} Bundle ${bundleLabel}: [verbose] app fee: $${quote.cost.fees.breakdown.app?.usd ?? 0}`,
+        `${ts()} Bundle ${bundleLabel}: [verbose] app fee: $${route.appFeeUsd}`,
       )
-      const {
-        signData: _signData,
-        tokenRequirements: _tokenRequirements,
-        ...rest
-      } = quote
-      console.dir(rest, { depth: null })
+      console.dir(route.details, { depth: null })
     })
   }
 
-  const chosenQuote = await pickQuote(
-    preparedTransaction.quotes,
-    quoteSelection,
-  )
+  const chosenQuote = await pickQuote(prepared, quoteSelection)
   if (chosenQuote.intentId !== best.intentId) {
     console.log(
       `${ts()} Bundle ${bundleLabel}: [1/4] Selected non-best route: ${chosenQuote.settlementLayer} (intentId=${chosenQuote.intentId})`,
@@ -619,7 +556,7 @@ export const processIntent = async (
     console.log(
       `${ts()} Bundle ${bundleLabel}: Route-only mode, skipping sign/submit/execute`,
     )
-    console.dir(preparedTransaction.quotes, { depth: null })
+    console.dir(prepared.quotes, { depth: null })
     logTimingSummary(bundleLabel, prepareEndTime - prepareStartTime, {
       route: prepareEndTime - prepareStartTime,
       sign: 0,
@@ -632,10 +569,7 @@ export const processIntent = async (
 
   // sign the transaction with signTransaction method
   console.log(`${ts()} Bundle ${bundleLabel}: [2/4] Signing transaction...`)
-  const signedTransaction = await rhinestoneAccount.signTransaction(
-    preparedTransaction,
-    { intentId: chosenQuote.intentId },
-  )
+  const signedTransaction = await driver.sign(prepared, chosenQuote)
 
   const signEndTime = Date.now()
   console.log(
@@ -650,11 +584,9 @@ export const processIntent = async (
       `${ts()} Bundle ${bundleLabel}: [3/4] Submitting transaction...`,
     )
     const isSimulate = executionMode === 'simulate'
-    // submit the transaction using the SDK
-    const transactionResult = await rhinestoneAccount.submitTransaction(
-      signedTransaction,
-      { internal_dryRun: isSimulate },
-    )
+    const transactionResult = await driver.submit(signedTransaction, {
+      dryRun: isSimulate,
+    })
 
     const submitEndTime = Date.now()
     console.log(
@@ -665,9 +597,7 @@ export const processIntent = async (
 
     console.log(`${ts()} Bundle ${bundleLabel}: [4/4] Waiting for execution...`)
     const executionStartTime = Date.now()
-    const result = (await rhinestoneAccount.waitForExecution(
-      transactionResult,
-    )) as IntentResult
+    const result = await driver.wait(transactionResult)
     const executionEndTime = Date.now()
 
     result.label = bundleLabel

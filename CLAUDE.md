@@ -71,6 +71,7 @@ omitted; `pnpm new` always prompts.
 |---|---|
 | `src/cli.ts` | Prompts, argument parsing, and **intent-file validation** |
 | `src/main.ts` | The actual run: route → sign → submit → execute → index, with timing |
+| `src/drivers/` | The orchestrator behind a `Driver` (`types.ts`) for `new`/`replay`/`address`; `v1.ts` wraps `@rhinestone/sdk` |
 | `src/new-intent.ts`, `src/existing-intent.ts` | Entry points for `pnpm new` / `pnpm replay` |
 | `src/types.ts` | The intent file schema — the authoritative shape |
 | `src/utils/environments.ts` | The three environments and which API key each needs |
@@ -100,11 +101,12 @@ omitted; `pnpm new` always prompts.
   are the entire quality gate, and `tsx` transpiles without type-checking, so a
   type error can be merged and only surfaces at runtime.
 - **The account address derives from the account descriptor, so the SDK's
-  default account version is load-bearing.** `createRhinestoneAccount` pins
-  `nexus 1.2.1`; SDK v2 moved that default up from 1.2.0 and silently re-derived
-  every account to a new address, which surfaces as `No balances available` on
-  an account that is provably funded on-chain. Changing it means migrating the
-  float first — and the *old* account has to sign that, so the pin moves last.
+  default account version is load-bearing.** `createRhinestoneAccount`
+  (`src/drivers/v1.ts`) pins `nexus 1.2.1`; SDK v2 moved that default up from
+  1.2.0 and silently re-derived every account to a new address, which surfaces
+  as `No balances available` on an account that is provably funded on-chain.
+  Changing it means migrating the float first — and the *old* account has to
+  sign that, so the pin moves last.
 - **SDK v2 rejects token symbols** (`normalizeTokenAddress` wants a hex address
   on every EVM chain) and `GET /chains` can't fill the gap — it reports
   `supportedTokens: 'all'` for most chains. Intent files stay symbol-based;

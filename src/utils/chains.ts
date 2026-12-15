@@ -14,7 +14,7 @@ import * as viemChains from 'viem/chains'
 // but simulation-tests reads `targetChain.id` everywhere downstream — so we
 // shim a constant id here. Values must match the orchestrator's synthetic
 // id registry (`fromCaip2` in @rhinestone/sdk/dist/.../caip2.js).
-type DestinationChainWithId = NonEvmChain & { id: number }
+export type DestinationChainWithId = NonEvmChain & { id: number }
 
 // `hypercore` names the SPOT venue (`hypercore:spot`, synthetic id 1337001),
 // which is the only HyperCore account this product delivers to. The name is

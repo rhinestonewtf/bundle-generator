@@ -1,7 +1,7 @@
 import { config } from 'dotenv'
 import { formatUnits } from 'viem'
 import { parseAccountType, parseEnvironment, parseNetworkType } from './cli.js'
-import { createRhinestoneAccount } from './main.js'
+import { createRhinestoneAccount } from './drivers/v1.js'
 import { getChainById } from './utils/chains.js'
 
 config()

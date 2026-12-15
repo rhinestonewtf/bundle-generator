@@ -4,7 +4,8 @@ config()
 
 import * as fs from 'node:fs'
 import { collectUserInput, parseAccountType, showUserAccount } from './cli.js'
-import { createRhinestoneAccount, processIntent } from './main.js'
+import { createV1Driver } from './drivers/v1.js'
+import { processIntent } from './main.js'
 
 export const main = async () => {
   const {
@@ -15,11 +16,8 @@ export const main = async () => {
   } = await collectUserInput()
 
   const accountType = parseAccountType()
-  const rhinestoneAccount = await createRhinestoneAccount(
-    environmentString,
-    accountType,
-  )
-  const address = rhinestoneAccount.getAddress()
+  const driver = await createV1Driver(environmentString, accountType)
+  const address = driver.address()
   await showUserAccount(address)
 
   if (saveAsFileName && !saveAsFileName.match(/^(n|no)\.json$/)) {
@@ -39,12 +37,7 @@ export const main = async () => {
     )
   }
 
-  await processIntent(
-    intent,
-    environmentString,
-    executionMode,
-    rhinestoneAccount,
-  )
+  await processIntent(intent, environmentString, executionMode, driver)
 }
 
 main()
