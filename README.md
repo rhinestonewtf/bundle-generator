@@ -4,8 +4,22 @@ CLI tool to generate and replay intents on the Rhinestone Orchestrator.
 
 ## Setup
 
+The orchestrator v2 path depends on `@rhinestonewtf/sdk` (aliased as `@rhinestone/sdk-v4`), a private package on GitHub Packages visible only to Rhinestone org members. Set up access once:
+
 ```sh
-pnpm i
+gh auth refresh -h github.com -s read:packages
+```
+
+Then add this line to your user `~/.npmrc`:
+
+```
+//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}
+```
+
+pnpm 11 ignores `${…}` in a project `.npmrc`, so the token line lives in the user file. The project `.npmrc` only points the `@rhinestonewtf` scope at GitHub Packages.
+
+```sh
+GITHUB_PACKAGES_TOKEN="$(gh auth token)" pnpm install
 cp .env.example .env
 ```
 

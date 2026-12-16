@@ -48,7 +48,7 @@ margin), **Diego Braga**, **Aman Raj**, **Kai Aldag**, **Tadas Valiukas**,
 ## Running it
 
 ```sh
-pnpm i
+GITHUB_PACKAGES_TOKEN="$(gh auth token)" pnpm install   # one-time setup: README
 cp .env.example .env      # fill the API key for the env you're targeting
 
 pnpm address              # smart account address
