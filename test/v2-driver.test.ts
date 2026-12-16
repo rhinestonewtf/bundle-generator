@@ -1,5 +1,5 @@
+import { spyOn, test } from 'bun:test'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import {
   ExecutionExpiredError,
   IntentIdConflictError,
@@ -8,16 +8,14 @@ import {
   InternalServerError,
   WaitForExecutionTimeoutError,
 } from '@rhinestone/sdk-v4/errors'
-import { createV1Driver } from '../src/drivers/v1.js'
-import { createV2Driver } from '../src/drivers/v2.js'
-import { processExecution } from '../src/main.js'
+import { createV1Driver } from '../src/drivers/v1'
+import { createV2Driver } from '../src/drivers/v2'
+import { processExecution } from '../src/main'
+import { useTestOwner } from './owner'
 
-test('a failed v2 execution prints the orchestrator-v2 outcome and fails', async (t) => {
-  t.mock.property(process, 'env', {
-    DEV_API_KEY: 'offline',
-    OWNER_PRIVATE_KEY: `0x${'01'.repeat(32)}`,
-  })
-  t.mock.method(console, 'log', () => {})
+test('a failed v2 execution prints the orchestrator-v2 outcome and fails', async () => {
+  useTestOwner()
+  using _log = spyOn(console, 'log').mockImplementation(() => {})
   const driver = await createV2Driver('dev')
   const params = { message: 'fake', traceId: 'trace' }
   const execution = { chainId: 84532, intentId: 1n }
@@ -44,7 +42,7 @@ test('a failed v2 execution prints the orchestrator-v2 outcome and fails', async
     ],
     [new InternalServerError(params), 'failed: fake (trace trace)'],
   ] as const) {
-    const printed = t.mock.method(console, 'error', () => {})
+    using printed = spyOn(console, 'error').mockImplementation(() => {})
     const succeeded = await processExecution(
       {
         chain: 'BaseSepolia',
@@ -60,22 +58,15 @@ test('a failed v2 execution prints the orchestrator-v2 outcome and fails', async
       },
     )
     assert.equal(succeeded, false)
-    assert.ok(
-      String(printed.mock.calls[0].arguments[0]).includes(outcome),
-      outcome,
-    )
-    printed.mock.restore()
+    assert.ok(String(printed.mock.calls[0][0]).includes(outcome), outcome)
   }
 })
 
-test('v1 and v2 derive the same account offline for the same owner', async (t) => {
-  t.mock.property(process, 'env', {
-    DEV_API_KEY: 'offline',
-    OWNER_PRIVATE_KEY: `0x${'01'.repeat(32)}`,
-  })
-  t.mock.method(globalThis, 'fetch', async () => {
-    throw new Error('offline')
-  })
+test('v1 and v2 derive the same account offline for the same owner', async () => {
+  useTestOwner()
+  using _fetch = spyOn(globalThis, 'fetch').mockRejectedValue(
+    new Error('offline'),
+  )
   for (const accountType of ['smart', 'eoa'] as const) {
     const v1 = await createV1Driver('dev', accountType)
     const v2 = await createV2Driver('dev', accountType)

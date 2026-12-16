@@ -6,9 +6,9 @@ import {
   isAddress,
   parseUnits,
 } from 'viem'
-import type { Token } from '../types.js'
-import { getChainById, isNonEvmChain, NON_EVM_CHAINS } from './chains.js'
-import { loadRegistry } from './registry.js'
+import type { Token } from '../types'
+import { getChainById, isNonEvmChain, NON_EVM_CHAINS } from './chains'
+import { loadRegistry } from './registry'
 
 const KNOWN_DECIMALS: Record<string, number> = {
   ETH: 18,

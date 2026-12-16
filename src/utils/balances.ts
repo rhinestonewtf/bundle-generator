@@ -9,8 +9,8 @@ import {
   type PublicClient,
   zeroAddress,
 } from 'viem'
-import { getChainById } from './chains.js'
-import { loadRegistry } from './registry.js'
+import { getChainById } from './chains'
+import { loadRegistry } from './registry'
 
 type BalanceClient = Pick<PublicClient, 'getBalance' | 'readContract'>
 

@@ -1,5 +1,5 @@
 import type { Address, Hex } from 'viem'
-import type { OrchestratorVersion } from './utils/environments.js'
+import type { OrchestratorVersion } from './utils/environments'
 
 export type SettlementLayerFilter =
   | { include: string[] }

@@ -1,9 +1,6 @@
-import { config } from 'dotenv'
-import { parseAccountType, parseEnvironment, parseOrchestrator } from './cli.js'
-import { createV1Driver } from './drivers/v1.js'
-import { createV2Driver } from './drivers/v2.js'
-
-config()
+import { parseAccountType, parseEnvironment, parseOrchestrator } from './cli'
+import { createV1Driver } from './drivers/v1'
+import { createV2Driver } from './drivers/v2'
 
 export const main = async () => {
   const environmentString = await parseEnvironment()

@@ -1,10 +1,6 @@
 import type { Address, Chain, Hex } from 'viem'
-import type {
-  AppFeeRate,
-  IntentResult,
-  SettlementLayerFilter,
-} from '../types.js'
-import type { DestinationChainWithId } from '../utils/chains.js'
+import type { AppFeeRate, IntentResult, SettlementLayerFilter } from '../types'
+import type { DestinationChainWithId } from '../utils/chains'
 
 export type Call = {
   to: Address

@@ -1,18 +1,15 @@
 import type { Portfolio } from '@rhinestone/sdk'
-import { config } from 'dotenv'
 import { formatUnits } from 'viem'
 import {
   parseAccountType,
   parseEnvironment,
   parseNetworkType,
   parseOrchestrator,
-} from './cli.js'
-import { createRhinestoneAccount } from './drivers/v1.js'
-import { createV2Driver } from './drivers/v2.js'
-import { getRpcPortfolio } from './utils/balances.js'
-import { getChainById } from './utils/chains.js'
-
-config()
+} from './cli'
+import { createRhinestoneAccount } from './drivers/v1'
+import { createV2Driver } from './drivers/v2'
+import { getRpcPortfolio } from './utils/balances'
+import { getChainById } from './utils/chains'
 
 const printPortfolio = (portfolio: Portfolio) => {
   if (portfolio.length === 0) {

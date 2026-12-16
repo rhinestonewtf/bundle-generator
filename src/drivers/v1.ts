@@ -8,10 +8,10 @@ import {
 } from '@rhinestone/sdk'
 import type { Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import type { IntentResult } from '../types.js'
-import { SDK_RPC_OVERRIDES, toSdkDestinationChain } from '../utils/chains.js'
-import { getEnvironment } from '../utils/environments.js'
-import type { Driver, Route } from './types.js'
+import type { IntentResult } from '../types'
+import { SDK_RPC_OVERRIDES, toSdkDestinationChain } from '../utils/chains'
+import { getEnvironment } from '../utils/environments'
+import type { Driver, Route } from './types'
 
 export const createRhinestoneAccount = async (
   environmentString: string,

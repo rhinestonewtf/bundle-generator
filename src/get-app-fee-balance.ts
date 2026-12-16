@@ -1,9 +1,6 @@
 import { RhinestoneSDK } from '@rhinestone/sdk'
-import { config } from 'dotenv'
-import { parseEnvironment, parseOrchestrator } from './cli.js'
-import { getEnvironment } from './utils/environments.js'
-
-config()
+import { parseEnvironment, parseOrchestrator } from './cli'
+import { getEnvironment } from './utils/environments'
 
 // Prints the integrator's accrued app-fee balance (USD totals) from
 // GET /app-fees/balances via the SDK's RhinestoneSDK.getAppFeeBalances().
@@ -15,7 +12,7 @@ export const main = async () => {
 
   if (parseOrchestrator(environmentString) === 'v2') {
     console.error(
-      'Error: pnpm app-fee-balance reads the orchestrator v1 app-fee balance; v2 has no app-fee endpoint. Use --orch v1.',
+      'Error: bun run app-fee-balance reads the orchestrator v1 app-fee balance; v2 has no app-fee endpoint. Use --orch v1.',
     )
     process.exit(1)
   }
