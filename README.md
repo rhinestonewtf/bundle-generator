@@ -21,6 +21,20 @@ Set the API key for your target environment in `.env`. The owner private key is 
 | `LOCAL_API_KEY` | API key for local orchestrator |
 | `DEFAULT_TOKEN_RECIPIENT` | Default recipient address (falls back to owner) |
 | `LOCAL_TESTNET` | Set to `true` to enable local testnet funding |
+| `ORCH_VERSION` | Orchestrator version when `--orch` is omitted: `v1` (default) or `v2` |
+
+## Orchestrator versions
+
+Every command takes `--orch <v1|v2>`, falling back to `ORCH_VERSION`, then `v1`. It never prompts. Each run prints the version and host it uses.
+
+| | `v1` | `v2` |
+|---|---|---|
+| `prod` | `https://v1.orchestrator.rhinestone.dev` | refused: not public yet |
+| `dev` | `https://dev.v1.orchestrator.rhinestone.dev` | `https://dev.v2.orchestrator.rhinestone.dev` |
+| `local` | `http://localhost:3000` | refused: `POST /intents` only runs in the cluster |
+
+The CLI resolves the v2 host, but v2 submission and account lookup are not available yet.
+`balance` and `app-fee-balance` read v1-only endpoints and refuse `--orch v2`.
 
 ## Commands
 
@@ -31,6 +45,7 @@ Prints the smart account address.
 | Option | Description |
 |---|---|
 | `--env <prod\|dev\|local>` | Set environment (prompts if omitted) |
+| `--orch <v1\|v2>` | Set orchestrator version (defaults to `ORCH_VERSION`, then `v1`) |
 | `--account-type <smart\|eoa>` | Set account type (defaults to `smart`) |
 
 ```sh
@@ -46,6 +61,7 @@ Shows token balances across all supported chains.
 | Option | Description |
 |---|---|
 | `--env <prod\|dev\|local>` | Set environment (prompts if omitted) |
+| `--orch <v1\|v2>` | Set orchestrator version (defaults to `ORCH_VERSION`, then `v1`) |
 | `--network <mainnet\|testnet>` | Set network type (prompts if omitted) |
 | `--account-type <smart\|eoa>` | Set account type (defaults to `smart`) |
 
@@ -57,7 +73,7 @@ pnpm balance --env dev --network testnet --account-type eoa
 
 ### `pnpm new`
 
-Interactive CLI to create, save, and execute a new intent.
+Interactive CLI to create, save, and execute a new intent. `--orch <v1|v2>` applies here too.
 
 ### `pnpm replay [filename] [options]`
 
@@ -68,6 +84,7 @@ Replay saved intents from the `intents/` directory.
 | `filename` | Replay a specific file (`.json` extension optional) |
 | `--all` | Replay all intents without prompting |
 | `--env <prod\|dev\|local>` | Set environment |
+| `--orch <v1\|v2>` | Set orchestrator version (defaults to `ORCH_VERSION`, then `v1`) |
 | `--mode <execute\|simulate\|route>` | Set execution mode |
 | `--async [delay]` | Run in parallel with optional delay in ms (default: 2500) |
 | `--verbose` | Print all returned routes after transaction preparation |
@@ -81,6 +98,7 @@ pnpm replay my-intent --env prod --mode execute     # specific file
 pnpm replay --all --env dev --async 3000            # all, parallel
 pnpm replay my-intent --quote ECO                   # force ECO settlement
 pnpm replay my-intent --quote interactive           # pick from a list
+pnpm replay my-intent --env dev --orch v2           # against orchestrator v2
 ```
 
 ## Intent JSON format

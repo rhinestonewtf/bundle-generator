@@ -6,6 +6,10 @@ import { type Chain, type Hex, isAddress, parseUnits } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import * as viemChains from 'viem/chains'
 import type { Intent } from './types.js'
+import {
+  getOrchestratorUrl,
+  type OrchestratorVersion,
+} from './utils/environments.js'
 import { getDecimals } from './utils/tokens.js'
 
 type IncludeSettlementLayer = Extract<
@@ -103,6 +107,7 @@ export const collectUserInput = async (): Promise<{
       { name: 'Local', value: 'local' },
     ],
   })
+  requireV1(environment)
 
   const normalizeName = (str: string) => str.replace(/ /g, '')
   const uniqueViemChains = Object.values(viemChains).reduce((acc, chain) => {
@@ -520,6 +525,38 @@ export const parseEnvironment = async (): Promise<string> => {
   })
 }
 
+export const parseOrchestrator = (environment: string): OrchestratorVersion => {
+  const isFlagSet = process.argv.includes('--orch')
+  const value = isFlagSet
+    ? getFlagValue('--orch')
+    : (process.env.ORCH_VERSION ?? 'v1')
+  if (value !== 'v1' && value !== 'v2') {
+    console.error(
+      `Error: ${isFlagSet ? '--orch' : 'ORCH_VERSION'} must be v1 or v2, got '${value ?? ''}'`,
+    )
+    process.exit(1)
+  }
+
+  let url: string
+  try {
+    url = getOrchestratorUrl(environment, value)
+  } catch (error) {
+    console.error(`Error: ${(error as Error).message}`)
+    process.exit(1)
+  }
+  console.log(`Orchestrator ${value}: ${url}`)
+  return value
+}
+
+export const requireV1 = (environment: string) => {
+  if (parseOrchestrator(environment) === 'v2') {
+    console.error(
+      'Error: this command requires --orch v1. Orchestrator v2 support is not available yet.',
+    )
+    process.exit(1)
+  }
+}
+
 const VALID_NETWORK_TYPES = ['mainnet', 'testnet'] as const
 type NetworkTypeValue = (typeof VALID_NETWORK_TYPES)[number]
 
@@ -572,6 +609,7 @@ export const getReplayParams = async () => {
     '--env',
     '--account-type',
     '--quote',
+    '--orch',
   ])
   const slicedArgs = args.slice(2)
   const directFile = slicedArgs.find((arg, i) => {
@@ -669,6 +707,7 @@ export const getReplayParams = async () => {
   }
 
   const environment = await parseEnvironment()
+  requireV1(environment)
 
   const isExecutionModeSet = args.includes('--mode')
   let executionMode: string
