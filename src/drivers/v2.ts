@@ -13,8 +13,8 @@ import {
 } from '@rhinestone/sdk-v4/errors'
 import type { Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { getEnvironment } from '../utils/environments.js'
-import type { Call, ExecutionDriver } from './types.js'
+import { getEnvironment } from '../utils/environments'
+import type { Call, ExecutionDriver } from './types'
 
 const failureCode = (error: unknown) => {
   if (isIntentRejectedError(error)) return error.reason

@@ -1,11 +1,7 @@
-import { config } from 'dotenv'
-
-config()
-
-import { getReplayParams } from './cli.js'
-import { createV1Driver } from './drivers/v1.js'
-import { createV2Driver } from './drivers/v2.js'
-import { processExecution, processIntent } from './main.js'
+import { getReplayParams } from './cli'
+import { createV1Driver } from './drivers/v1'
+import { createV2Driver } from './drivers/v2'
+import { processExecution, processIntent } from './main'
 
 export const main = async () => {
   const replayParams = await getReplayParams()

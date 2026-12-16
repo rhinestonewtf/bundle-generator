@@ -17,13 +17,13 @@ import {
   type Fixture,
   type Intent,
   isExecutionIntent,
-} from './types.js'
-import { getEvmChain } from './utils/chains.js'
+} from './types'
+import { getEvmChain } from './utils/chains'
 import {
   getOrchestratorUrl,
   type OrchestratorVersion,
-} from './utils/environments.js'
-import { getDecimals } from './utils/tokens.js'
+} from './utils/environments'
+import { getDecimals } from './utils/tokens'
 
 type IncludeSettlementLayer = Extract<
   SettlementLayerFilter,

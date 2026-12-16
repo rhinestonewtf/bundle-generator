@@ -1,14 +1,14 @@
+import { onTestFinished, test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
 import { bytesToHex, zeroAddress } from 'viem'
-import { readIntentFile, selectFixtures } from '../src/cli.js'
-import { type Fixture, isExecutionIntent, type Token } from '../src/types.js'
+import { readIntentFile, selectFixtures } from '../src/cli'
+import { type Fixture, isExecutionIntent, type Token } from '../src/types'
 
 const version = fc.constantFrom('v1' as const, 'v2' as const)
 const address = fc
@@ -68,9 +68,9 @@ const fixture: fc.Arbitrary<Fixture> = fc.oneof(
   ),
 )
 
-test('both fixture kinds load from one file, and a bad call is rejected', (t) => {
+test('both fixture kinds load from one file, and a bad call is rejected', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fixtures-'))
-  t.after(() => fs.rmSync(dir, { recursive: true }))
+  onTestFinished(() => fs.rmSync(dir, { recursive: true }))
   const file = path.join(dir, 'intents.json')
   fc.assert(
     fc.property(fc.array(fixture, { maxLength: 6 }), (fixtures) => {
@@ -97,9 +97,9 @@ test('both fixture kinds load from one file, and a bad call is rejected', (t) =>
   }
 })
 
-test('replay refuses or skips what v2 cannot run, without prompts or credentials', (t) => {
+test('replay refuses or skips what v2 cannot run, without prompts or credentials', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'replay-'))
-  t.after(() => fs.rmSync(cwd, { recursive: true }))
+  onTestFinished(() => fs.rmSync(cwd, { recursive: true }))
   fs.mkdirSync(path.join(cwd, 'intents'))
   const to = `0x${'11'.repeat(20)}`
   fs.writeFileSync(
@@ -123,8 +123,6 @@ test('replay refuses or skips what v2 cannot run, without prompts or credentials
     spawnSync(
       process.execPath,
       [
-        '--import',
-        import.meta.resolve('tsx'),
         fileURLToPath(new URL('../src/existing-intent.ts', import.meta.url)),
         '--env',
         'dev',

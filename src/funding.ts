@@ -11,8 +11,8 @@ import {
   zeroAddress,
 } from 'viem'
 import { arbitrum, base, mainnet } from 'viem/chains'
-import type { SourceTokens } from './types.js'
-import { getEvmChain } from './utils/chains.js'
+import type { SourceTokens } from './types'
+import { getEvmChain } from './utils/chains'
 
 // Hardcoded address + balance slot table for local-testnet funding only.
 // LOCAL_TESTNET=true reaches here; nothing else needs these. Add chains/tokens

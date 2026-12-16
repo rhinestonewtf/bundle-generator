@@ -1,8 +1,7 @@
+import { spyOn, test } from 'bun:test'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import fc from 'fast-check'
 import {
-  type Address,
   bytesToHex,
   decodeFunctionData,
   erc20Abi,
@@ -10,23 +9,10 @@ import {
   getAddress,
   type Hex,
 } from 'viem'
-import type { Call, ExecutionDriver } from '../src/drivers/types.js'
-import { processExecution } from '../src/main.js'
-import type { ExecutionCall } from '../src/types.js'
-
-const usdc: Address = '0x036cbd53842c5426634e7929541ec2318f3dcf7e'
-const artifact = {
-  version: 'test',
-  chains: {
-    84532: {
-      caip2: 'eip155:84532',
-      name: 'Base Sepolia',
-      vmType: 'evm',
-      network: 'testnet',
-      tokens: [{ symbol: 'USDC', address: getAddress(usdc), decimals: 6 }],
-    },
-  },
-}
+import type { Call, ExecutionDriver } from '../src/drivers/types'
+import { processExecution } from '../src/main'
+import type { ExecutionCall } from '../src/types'
+import { artifact, usdcAddress as usdc } from './chain-facts'
 
 const bytes = (length: number) =>
   fc.uint8Array({ minLength: length, maxLength: length }).map(bytesToHex)
@@ -54,16 +40,18 @@ const fakeDriver = (
   failure: (error) => (error as { code?: string }).code,
 })
 
-test('a v2 execution sends transfers as ERC-20 calldata and prints its intent and transaction', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => Response.json(artifact))
-  const log = t.mock.method(console, 'log', () => {})
+test('a v2 execution sends transfers as ERC-20 calldata and prints its intent and transaction', async () => {
+  using _fetch = spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json(artifact),
+  )
+  using log = spyOn(console, 'log').mockImplementation(() => {})
   await fc.assert(
     fc.asyncProperty(
       fc.array(fc.oneof(transfer, raw), { minLength: 1, maxLength: 4 }),
       fc.bigInt({ min: 0n, max: 2n ** 256n - 1n }),
       bytes(32),
       async (calls, intentId, transactionHash) => {
-        log.mock.resetCalls()
+        log.mockClear()
         const prepared: Call[][] = []
         const succeeded = await processExecution(
           {
@@ -103,9 +91,7 @@ test('a v2 execution sends transfers as ERC-20 calldata and prints its intent an
             },
           )
         }
-        const output = log.mock.calls
-          .map(({ arguments: [line] }) => line)
-          .join('\n')
+        const output = log.mock.calls.map(([line]) => line).join('\n')
         assert.match(output, new RegExp(`Prepared intent ${intentId} `))
         assert.match(
           output,
@@ -116,8 +102,8 @@ test('a v2 execution sends transfers as ERC-20 calldata and prints its intent an
   )
 })
 
-test('a failed v2 submission prints the orchestrator code and trace ID', async (t) => {
-  t.mock.method(console, 'log', () => {})
+test('a failed v2 submission prints the orchestrator code and trace ID', async () => {
+  using _log = spyOn(console, 'log').mockImplementation(() => {})
   const failures = [
     {
       error: Object.assign(new Error('chain 84532 is not enabled'), {
@@ -132,7 +118,7 @@ test('a failed v2 submission prints the orchestrator code and trace ID', async (
     },
   ]
   for (const { error, line } of failures) {
-    const printed = t.mock.method(console, 'error', () => {})
+    using printed = spyOn(console, 'error').mockImplementation(() => {})
     const succeeded = await processExecution(
       {
         chain: 'BaseSepolia',
@@ -143,8 +129,7 @@ test('a failed v2 submission prints the orchestrator code and trace ID', async (
       }),
     )
     assert.equal(succeeded, false)
-    assert.equal(printed.mock.callCount(), 1)
-    assert.match(printed.mock.calls[0].arguments[0], line)
-    printed.mock.restore()
+    assert.equal(printed.mock.calls.length, 1)
+    assert.match(printed.mock.calls[0][0], line)
   }
 })

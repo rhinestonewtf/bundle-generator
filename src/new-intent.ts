@@ -1,11 +1,7 @@
-import { config } from 'dotenv'
-
-config()
-
 import * as fs from 'node:fs'
-import { collectUserInput, parseAccountType, showUserAccount } from './cli.js'
-import { createV1Driver } from './drivers/v1.js'
-import { processIntent } from './main.js'
+import { collectUserInput, parseAccountType, showUserAccount } from './cli'
+import { createV1Driver } from './drivers/v1'
+import { processIntent } from './main'
 
 export const main = async () => {
   const {

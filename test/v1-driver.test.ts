@@ -1,10 +1,10 @@
+import { spyOn, test } from 'bun:test'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import { RhinestoneSDK } from '@rhinestone/sdk'
 import fc from 'fast-check'
-import { generatePrivateKey } from 'viem/accounts'
 import { base } from 'viem/chains'
-import { createV1Driver } from '../src/drivers/v1.js'
+import { createV1Driver } from '../src/drivers/v1'
+import { useTestOwner } from './owner'
 
 const usd = fc.double({ min: 0, max: 1_000_000, noNaN: true })
 const quote = fc.record({
@@ -19,15 +19,8 @@ const quote = fc.record({
   }),
 })
 
-test('v1 preserves each quote’s identity and fees through selection and signing', async (t) => {
-  const environment = process.env
-  t.after(() => {
-    process.env = environment
-  })
-  process.env = {
-    DEV_API_KEY: 'offline',
-    OWNER_PRIVATE_KEY: generatePrivateKey(),
-  }
+test('v1 preserves each quote’s identity and fees through selection and signing', async () => {
+  useTestOwner()
   await fc.assert(
     fc.asyncProperty(
       fc.uniqueArray(quote, {
@@ -40,22 +33,20 @@ test('v1 preserves each quote’s identity and fees through selection and signin
         const best = index % all.length
         const transaction = { quotes: { best: all[best], all } }
         const signed: string[] = []
-        const stub = t.mock.method(
+        using _stub = spyOn(
           RhinestoneSDK.prototype,
           'createAccount',
-          async () => ({
-            prepareTransaction: async () => transaction,
-            signTransaction: async (
-              input: unknown,
-              choice: { intentId: string },
-            ) => {
-              assert.equal(input, transaction)
-              signed.push(choice.intentId)
-            },
-          }),
-        )
+        ).mockResolvedValue({
+          prepareTransaction: async () => transaction,
+          signTransaction: async (
+            input: unknown,
+            choice: { intentId: string },
+          ) => {
+            assert.equal(input, transaction)
+            signed.push(choice.intentId)
+          },
+        } as never)
         const driver = await createV1Driver('dev')
-        stub.mock.restore()
         const prepared = await driver.prepare({
           targetChain: base,
           calls: [],

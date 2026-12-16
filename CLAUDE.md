@@ -5,7 +5,7 @@ Rhinestone Orchestrator. It is the tool people reach for when they need to ask
 "does this route actually work end to end", against `dev`, a local
 orchestrator — or **prod**.
 
-**Read the safety section before running anything.** `pnpm replay --env prod
+**Read the safety section before running anything.** `bun run replay --env prod
 --mode execute` signs and submits real intents from a real funded account on
 mainnet. There is no dry-run default and no confirmation gate.
 
@@ -48,22 +48,23 @@ margin), **Diego Braga**, **Aman Raj**, **Kai Aldag**, **Tadas Valiukas**,
 ## Running it
 
 ```sh
-GITHUB_PACKAGES_TOKEN="$(gh auth token)" pnpm install
+GITHUB_PACKAGES_TOKEN="$(gh auth token)" bun install --frozen-lockfile
 cp .env.example .env      # fill the API key for the env you're targeting
 
-pnpm address              # smart account address
-pnpm balance              # balances across supported chains
-pnpm new                  # interactive: build, save and run a new intent
-pnpm replay               # replay saved intents from intents/
-pnpm app-fee-balance
+bun run address           # smart account address
+bun run balance           # balances across supported chains
+bun run new               # interactive: build, save and run a new intent
+bun run replay            # replay saved intents from intents/
+bun run app-fee-balance
 
-pnpm typecheck            # tsc --noEmit
-pnpm check                # biome lint + format
-pnpm check:fix
+bun run typecheck         # tsc, no emit
+bun run check             # biome lint + format
+bun run check:fix
+bun run test
 ```
 
-Every command except `pnpm new` takes `--env <prod|dev|local>` and prompts if
-omitted; `pnpm new` always prompts.
+Every CLI command except `bun run new` takes `--env <prod|dev|local>` and prompts if
+omitted; `bun run new` always prompts.
 
 ## Key files
 
@@ -71,7 +72,7 @@ omitted; `pnpm new` always prompts.
 |---|---|
 | `src/cli.ts` | Prompts, argument parsing, and **intent-file validation** |
 | `src/main.ts` | The actual run: route → sign → submit → execute → index, with timing |
-| `src/new-intent.ts`, `src/existing-intent.ts` | Entry points for `pnpm new` / `pnpm replay` |
+| `src/new-intent.ts`, `src/existing-intent.ts` | Entry points for `bun run new` / `bun run replay` |
 | `src/types.ts` | The intent file schema — the authoritative shape |
 | `src/utils/environments.ts` | The three environments and which API key each needs |
 | `src/funding.ts` | `LOCAL_TESTNET` anvil funding via storage-slot writes |
@@ -83,7 +84,7 @@ omitted; `pnpm new` always prompts.
   signs with `OWNER_PRIVATE_KEY` and submits. Use `--mode route` when you only
   want to see what the orchestrator would do — `--mode simulate` submits a dry
   run, which the orchestrator 403s unless the API key has the relayer scope —
-  and double-check `--env` before every prod run: `pnpm replay` skips the env
+  and double-check `--env` before every prod run: `bun run replay` skips the env
   prompt whenever `--env` is passed.
 - **This repo is also cloned as `simulation-tests`.** There is no
   `rhinestonewtf/simulation-tests` repo; local checkouts and notes calling it
@@ -95,10 +96,8 @@ omitted; `pnpm new` always prompts.
 - **`KNOWN_SETTLEMENT_LAYERS` in `cli.ts` is a hand-maintained mirror** of the
   SDK's list, which isn't exported as a runtime value. A layer added to
   `@rhinestone/sdk` is rejected here until this array is updated.
-- **There is no CI.** The repo has no `.github/` directory at all — no build, no
-  typecheck, no test on a pull request. `pnpm check` + `pnpm typecheck` locally
-  are the entire quality gate, and `tsx` transpiles without type-checking, so a
-  type error can be merged and only surfaces at runtime.
+- **There is no CI.** Run `bun run check`, `bun run typecheck` and `bun run test`
+  locally. Bun runs TypeScript without type-checking it.
 - **The account address derives from the account descriptor, so the SDK's
   default account version is load-bearing.** `createRhinestoneAccount`
   (`src/drivers/v1.ts`) pins `nexus 1.2.1`; SDK v2 moved that default up from

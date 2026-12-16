@@ -4,26 +4,17 @@ CLI tool to generate and replay intents on the Rhinestone Orchestrator.
 
 ## Setup
 
-The orchestrator v2 path depends on `@rhinestonewtf/sdk` (aliased as `@rhinestone/sdk-v4`), a private package on GitHub Packages visible only to Rhinestone org members. Set up access once:
+Use [Bun](https://bun.sh/) 1.3.14 or later. The v2 driver imports `@rhinestonewtf/sdk` as `@rhinestone/sdk-v4`. Installing it requires Rhinestone org membership and `read:packages` access to GitHub Packages.
 
 ```sh
 gh auth refresh -h github.com -s read:packages
-```
-
-Then add this line to your user `~/.npmrc`:
-
-```
-//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}
-```
-
-pnpm 11 ignores `${…}` in a project `.npmrc`, so the token line lives in the user file. The project `.npmrc` only points the `@rhinestonewtf` scope at GitHub Packages.
-
-```sh
-GITHUB_PACKAGES_TOKEN="$(gh auth token)" pnpm install
+GITHUB_PACKAGES_TOKEN="$(gh auth token)" bun install --frozen-lockfile
 cp .env.example .env
 ```
 
-Set the API key for your target environment in `.env`. The owner private key is used for signing and can be any valid private key.
+Bun loads `.env` automatically. Set the owner private key and the API key for your target environment there.
+
+Run `bun run check`, `bun run typecheck` and `bun run test` before submitting changes.
 
 ## Environment variables
 
@@ -47,13 +38,13 @@ Every command takes `--orch <v1|v2>`, falling back to `ORCH_VERSION`, then `v1`.
 | `dev` | `https://dev.v1.orchestrator.rhinestone.dev` | `https://dev.v2.orchestrator.rhinestone.dev` |
 | `local` | `http://localhost:3000` | refused: `POST /intents` only runs in the cluster |
 
-Under v2, `address` derives the account through SDK v4 and prints the same address as v1 for the same owner. `balance` reads balances from chain RPCs, since orchestrator v2 has no portfolio. `replay` runs [execution fixtures](#execution-fixtures) and prints each intent ID and the transaction that emitted `IntentExecuted`; a failed submission prints the orchestrator's error code and trace ID. `pnpm new` only builds token routes, and `app-fee-balance` reads a v1-only endpoint, so both refuse `--orch v2`.
+Under v2, `address` derives the account through SDK v4 and prints the same address as v1 for the same owner. `balance` reads balances from chain RPCs, since orchestrator v2 has no portfolio. `replay` runs [execution fixtures](#execution-fixtures) and prints each intent ID and the transaction that emitted `IntentExecuted`; a failed submission prints the orchestrator's error code and trace ID. `bun run new` only builds token routes, and `app-fee-balance` reads a v1-only endpoint, so both refuse `--orch v2`.
 
 A v2 execution runs through the account's IntentExecutor. `--account-type smart` needs the Nexus account deployed on the chain; `--account-type eoa` needs the EOA already delegated to Nexus through EIP-7702. The CLI never deploys or delegates an account.
 
 ## Commands
 
-### `pnpm address [options]`
+### `bun run address [options]`
 
 Prints the smart account address. `--orch v2` derives it through SDK v4 without calling the orchestrator; the address matches `--orch v1`.
 
@@ -64,13 +55,13 @@ Prints the smart account address. `--orch v2` derives it through SDK v4 without 
 | `--account-type <smart\|eoa>` | Set account type (defaults to `smart`) |
 
 ```sh
-pnpm address                                  # interactive
-pnpm address --env prod                        # non-interactive
-pnpm address --env dev --account-type eoa
-pnpm address --env dev --orch v2
+bun run address                                  # interactive
+bun run address --env prod                       # non-interactive
+bun run address --env dev --account-type eoa
+bun run address --env dev --orch v2
 ```
 
-### `pnpm balance [options]`
+### `bun run balance [options]`
 
 Shows token balances across all supported chains. `--orch v1` reads the orchestrator portfolio. `--orch v2` reads each EVM chain in the chain registry for the selected network over viem's default public RPC: the native balance plus every ERC-20 the registry lists for that chain. Chains it cannot read are listed after the balances.
 
@@ -82,17 +73,17 @@ Shows token balances across all supported chains. `--orch v1` reads the orchestr
 | `--account-type <smart\|eoa>` | Set account type (defaults to `smart`) |
 
 ```sh
-pnpm balance                                       # interactive
-pnpm balance --env prod --network mainnet           # non-interactive
-pnpm balance --env dev --network testnet --account-type eoa
-pnpm balance --env dev --orch v2 --network mainnet
+bun run balance                                       # interactive
+bun run balance --env prod --network mainnet          # non-interactive
+bun run balance --env dev --network testnet --account-type eoa
+bun run balance --env dev --orch v2 --network mainnet
 ```
 
-### `pnpm new`
+### `bun run new`
 
 Interactive CLI to create, save, and execute a new intent. `--orch <v1|v2>` applies here too.
 
-### `pnpm replay [filename] [options]`
+### `bun run replay [filename] [options]`
 
 Replay saved intents from the `intents/` directory.
 
@@ -110,12 +101,12 @@ Replay saved intents from the `intents/` directory.
 Examples:
 
 ```sh
-pnpm replay                                        # interactive
-pnpm replay my-intent --env prod --mode execute     # specific file
-pnpm replay --all --env dev --async 3000            # all, parallel
-pnpm replay my-intent --quote ECO                   # force ECO settlement
-pnpm replay my-intent --quote interactive           # pick from a list
-pnpm replay my-intent --env dev --orch v2           # against orchestrator v2
+bun run replay                                        # interactive
+bun run replay my-intent --env prod --mode execute    # specific file
+bun run replay --all --env dev --async 3000           # all, parallel
+bun run replay my-intent --quote ECO                  # force ECO settlement
+bun run replay my-intent --quote interactive          # pick from a list
+bun run replay my-intent --env dev --orch v2          # against orchestrator v2
 ```
 
 ## Intent JSON format

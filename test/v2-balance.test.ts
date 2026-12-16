@@ -1,9 +1,9 @@
+import { onTestFinished, spyOn, test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
 import {
@@ -19,90 +19,18 @@ import {
   toHex,
   zeroAddress,
 } from 'viem'
-import { getRpcPortfolio } from '../src/utils/balances.js'
-
-type Holding = {
-  chain: number
-  symbol: string
-  address: Address
-  decimals: number
-}
+import { getRpcPortfolio } from '../src/utils/balances'
+import { artifact, type Holding, known } from './chain-facts'
 
 const account: Address = `0x${'ab'.repeat(20)}`
-const eth = (chain: number): Holding => ({
-  chain,
-  symbol: 'ETH',
-  address: zeroAddress,
-  decimals: 18,
-})
-const usdc = (chain: number, address: Address): Holding => ({
-  chain,
-  symbol: 'USDC',
-  address,
-  decimals: 6,
-})
-const known = [
-  eth(8453),
-  usdc(8453, '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913'),
-  {
-    chain: 8453,
-    symbol: 'WETH',
-    address: '0x4200000000000000000000000000000000000006',
-    decimals: 18,
-  },
-  eth(42161),
-  usdc(42161, '0xaf88d065e77c8cc2239327c5edb3a432268e5831'),
-  eth(84532),
-  usdc(84532, '0x036cbd53842c5426634e7929541ec2318f3dcf7e'),
-  {
-    chain: 42220,
-    symbol: 'CELO',
-    address: '0x471ece3750da237f93b8e339c536989b8978a438',
-    decimals: 18,
-  },
-] satisfies Holding[]
-const [baseEth, baseUsdc, baseWeth, , arbitrumUsdc, , sepoliaUsdc, celo] = known
-
-const evm = (chainId: number, network: string, tokens: Holding[]) => ({
-  caip2: `eip155:${chainId}`,
-  name: `Chain ${chainId}`,
-  vmType: 'evm',
-  network,
-  tokens: tokens.map(({ symbol, address, decimals }) => ({
-    symbol,
-    address,
-    decimals,
-  })),
-})
-const artifact = {
-  version: 'test',
-  chains: {
-    8453: evm(8453, 'mainnet', [baseEth, baseUsdc, baseWeth]),
-    42161: evm(42161, 'mainnet', [arbitrumUsdc]),
-    84532: evm(84532, 'testnet', [sepoliaUsdc]),
-    42220: evm(42220, 'mainnet', [celo]),
-    99901: evm(99901, 'mainnet', []),
-    792703809: {
-      caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-      name: 'Solana',
-      vmType: 'svm',
-      network: 'mainnet',
-      tokens: [
-        {
-          symbol: 'USDC',
-          address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-          decimals: 6,
-        },
-      ],
-    },
-  },
-}
 
 const byLocation = (a: Holding, b: Holding) =>
   a.chain - b.chain || a.address.localeCompare(b.address)
 
-test('v2 balance reads native and known ERC-20 balances over RPC', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => Response.json(artifact))
+test('v2 balance reads native and known ERC-20 balances over RPC', async () => {
+  using _fetch = spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json(artifact),
+  )
   await fc.assert(
     fc.asyncProperty(
       fc.array(
@@ -180,14 +108,12 @@ test('v2 balance reads native and known ERC-20 balances over RPC', async (t) => 
   )
 })
 
-test('app-fee-balance still refuses --orch v2 before reading credentials', (t) => {
+test('app-fee-balance still refuses --orch v2 before reading credentials', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'app-fee-'))
-  t.after(() => fs.rmSync(cwd, { recursive: true }))
+  onTestFinished(() => fs.rmSync(cwd, { recursive: true }))
   const result = spawnSync(
     process.execPath,
     [
-      '--import',
-      import.meta.resolve('tsx'),
       fileURLToPath(new URL('../src/get-app-fee-balance.ts', import.meta.url)),
       '--env',
       'dev',

@@ -18,8 +18,8 @@ import type {
   Prepared,
   Route,
   RouteRequest,
-} from './drivers/types.js'
-import { fundAccount } from './funding.js'
+} from './drivers/types'
+import { fundAccount } from './funding'
 import {
   type ExecutionCall,
   type ExecutionIntent,
@@ -29,20 +29,20 @@ import {
   type ParsedToken,
   type SourceAssets,
   type SourceTokens,
-} from './types.js'
+} from './types'
 import {
   getChain,
   getChainById,
   getEvmChain,
   getLocalForkRpcUrl,
   isNonEvmChain,
-} from './utils/chains.js'
-import { loadRegistry } from './utils/registry.js'
+} from './utils/chains'
+import { loadRegistry } from './utils/registry'
 import {
   convertTokenAmount,
   getDecimals,
   resolveTokenAddress,
-} from './utils/tokens.js'
+} from './utils/tokens'
 
 export function ts() {
   return new Date().toISOString().replace(/T/, ' ').replace(/\..+/, '')
