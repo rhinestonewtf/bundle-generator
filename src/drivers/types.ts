@@ -59,3 +59,15 @@ export interface Driver<
   submit(signed: Signed, options: { dryRun: boolean }): Promise<Submitted>
   wait(submitted: Submitted): Promise<IntentResult>
 }
+
+export interface ExecutionDriver<
+  Prepared extends { intentId: bigint } = { intentId: bigint },
+  Signed = unknown,
+  Submitted = unknown,
+> {
+  address(): Address
+  prepare(execution: { chain: Chain; calls: Call[] }): Promise<Prepared>
+  sign(prepared: Prepared): Promise<Signed>
+  submit(signed: Signed): Promise<Submitted>
+  wait(submitted: Submitted): Promise<{ transactionHash: Hex }>
+}

@@ -2,7 +2,14 @@ import * as fs from 'node:fs'
 import path from 'node:path'
 import { checkbox, confirm, input, select } from '@inquirer/prompts'
 import type { SettlementLayerFilter } from '@rhinestone/sdk'
-import { type Chain, type Hex, isAddress, isHex, parseUnits } from 'viem'
+import {
+  type Chain,
+  type Hex,
+  isAddress,
+  isHex,
+  parseUnits,
+  zeroAddress,
+} from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import * as viemChains from 'viem/chains'
 import {
@@ -11,6 +18,7 @@ import {
   type Intent,
   isExecutionIntent,
 } from './types.js'
+import { getEvmChain } from './utils/chains.js'
 import {
   getOrchestratorUrl,
   type OrchestratorVersion,
@@ -189,6 +197,16 @@ export const readIntentFile = (filePath: string): LoadedFixture[] => {
   }
 }
 
+const transfersNative = (fixture: ExecutionIntent) => {
+  const native = getEvmChain(fixture.chain).nativeCurrency.symbol.toUpperCase()
+  return fixture.calls.some(
+    (call) =>
+      'transfer' in call &&
+      (call.transfer.token.toUpperCase() === native ||
+        call.transfer.token === zeroAddress),
+  )
+}
+
 export const selectFixtures = (
   fixtures: LoadedFixture[],
   orchestrator: OrchestratorVersion,
@@ -207,12 +225,16 @@ export const selectFixtures = (
           `${source}: orchestrator v2 has no quotes, so it cannot run token-route fixtures; use --orch v1`,
         )
       }
-    } else if (orchestrator === 'v2') {
-      executions.push(fixture)
-    } else {
+    } else if (orchestrator === 'v1') {
       refusals.push(
         `${source}: orchestrator v1 cannot run execution fixtures ({ chain, calls })`,
       )
+    } else if (transfersNative(fixture)) {
+      refusals.push(
+        `${source}: orchestrator v2 executions cannot send native value; transfer an ERC-20 instead of the native token`,
+      )
+    } else {
+      executions.push(fixture)
     }
   }
   return { intents, executions, refusals }
@@ -676,7 +698,7 @@ export const parseOrchestrator = (environment: string): OrchestratorVersion => {
 export const requireV1 = (environment: string) => {
   if (parseOrchestrator(environment) === 'v2') {
     console.error(
-      'Error: this command requires --orch v1. Orchestrator v2 support is not available yet.',
+      'Error: this command builds token routes, which need --orch v1. Orchestrator v2 has no quotes.',
     )
     process.exit(1)
   }
@@ -814,14 +836,8 @@ export const getReplayParams = async () => {
     process.exit(1)
   }
   for (const refusal of refusals) console.log(`Skipping ${refusal}`)
-  if (executions.length > 0) {
-    console.error(
-      'Error: orchestrator v2 cannot submit execution fixtures yet.',
-    )
-    process.exitCode = 1
-    return
-  }
-  if (intents.length === 0) {
+  const runs = intents.length + executions.length
+  if (runs === 0) {
     console.log(`ran 0, skipped ${refusals.length}`)
     return
   }
@@ -834,7 +850,7 @@ export const getReplayParams = async () => {
 
   let asyncMode = autoAsyncMode
   let delay = autoAsyncDuration || '2500'
-  if (intents.length > 1 && !asyncMode) {
+  if (runs > 1 && !asyncMode) {
     asyncMode = await select({
       message: 'Do you want to replay intents in parallel / asynchronously?',
       choices: [
@@ -853,10 +869,10 @@ export const getReplayParams = async () => {
   }
 
   const isExecutionModeSet = args.includes('--mode')
-  let executionMode: string
+  let executionMode = 'execute'
   if (isExecutionModeSet) {
     executionMode = args[args.indexOf('--mode') + 1]
-  } else {
+  } else if (intents.length > 0) {
     executionMode = await select({
       message: 'Do you want to execute the intent or simulate it?',
       choices: [
@@ -865,6 +881,12 @@ export const getReplayParams = async () => {
         { name: 'Route', value: 'route' },
       ],
     })
+  }
+  if (executions.length > 0 && executionMode !== 'execute') {
+    console.error(
+      'Error: orchestrator v2 executions only run with --mode execute.',
+    )
+    process.exit(1)
   }
 
   const verbose = args.includes('--verbose')
@@ -885,6 +907,7 @@ export const getReplayParams = async () => {
 
   return {
     intents,
+    executions,
     skipped: directFile ? undefined : refusals.length,
     asyncMode,
     msBetweenBundles: parseInt(delay, 10),

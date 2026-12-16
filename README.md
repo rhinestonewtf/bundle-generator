@@ -47,7 +47,9 @@ Every command takes `--orch <v1|v2>`, falling back to `ORCH_VERSION`, then `v1`.
 | `dev` | `https://dev.v1.orchestrator.rhinestone.dev` | `https://dev.v2.orchestrator.rhinestone.dev` |
 | `local` | `http://localhost:3000` | refused: `POST /intents` only runs in the cluster |
 
-Under v2, `address` derives the account through SDK v4 and prints the same address as v1 for the same owner. `balance` reads balances from chain RPCs, since orchestrator v2 has no portfolio. v2 submission is not available yet, and `app-fee-balance` reads a v1-only endpoint and refuses `--orch v2`.
+Under v2, `address` derives the account through SDK v4 and prints the same address as v1 for the same owner. `balance` reads balances from chain RPCs, since orchestrator v2 has no portfolio. `replay` runs [execution fixtures](#execution-fixtures) and prints each intent ID and the transaction that emitted `IntentExecuted`; a failed submission prints the orchestrator's error code and trace ID. `pnpm new` only builds token routes, and `app-fee-balance` reads a v1-only endpoint, so both refuse `--orch v2`.
+
+A v2 execution runs through the account's IntentExecutor. `--account-type smart` needs the Nexus account deployed on the chain; `--account-type eoa` needs the EOA already delegated to Nexus through EIP-7702. The CLI never deploys or delegates an account.
 
 ## Commands
 
@@ -100,7 +102,7 @@ Replay saved intents from the `intents/` directory.
 | `--all` | Replay all intents without prompting |
 | `--env <prod\|dev\|local>` | Set environment |
 | `--orch <v1\|v2>` | Set orchestrator version (defaults to `ORCH_VERSION`, then `v1`) |
-| `--mode <execute\|simulate\|route>` | Set execution mode |
+| `--mode <execute\|simulate\|route>` | Set execution mode. `--orch v2` only runs `execute` and does not prompt |
 | `--async [delay]` | Run in parallel with optional delay in ms (default: 2500) |
 | `--verbose` | Print all returned routes after transaction preparation |
 | `--quote <best\|<layer>\|interactive>` | Pick the route to sign. Defaults to `best`. Pass a settlement layer name (e.g. `ECO`, `ACROSS`, `RELAY`) to force that layer, or `interactive` to choose from a list (incompatible with `--async`). |
@@ -152,7 +154,7 @@ An entry with `calls` instead of `targetChain` executes those calls on `chain` f
 }
 ```
 
-Token routes need quotes, so only `--orch v1` runs them. Only `--orch v2` accepts execution fixtures, and it cannot submit them yet. An intent the chosen version cannot run fails a named file with exit 1; under `--all` or a selection it is skipped, and the run ends with `ran N, skipped M`. Both happen before funding or any network call.
+Token routes need quotes, so only `--orch v1` runs them. Only `--orch v2` runs execution fixtures, and only with `--mode execute`. Its calls cannot send native value, so it refuses a `transfer` of the chain's native token; transfer an ERC-20 such as WETH instead. An intent the chosen version cannot run fails a named file with exit 1; under `--all` or a selection it is skipped, and the run ends with `ran N, skipped M`. Both happen before funding or any network call.
 
 ### `sourceAssets` formats
 
