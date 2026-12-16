@@ -65,7 +65,7 @@ test('a v2 execution sends transfers as ERC-20 calldata and prints its intent an
       async (calls, intentId, transactionHash) => {
         log.mock.resetCalls()
         const prepared: Call[][] = []
-        await processExecution(
+        const succeeded = await processExecution(
           {
             chain: 'BaseSepolia',
             calls: calls.map(
@@ -84,6 +84,7 @@ test('a v2 execution sends transfers as ERC-20 calldata and prints its intent an
           fakeDriver(intentId, transactionHash, prepared),
         )
 
+        assert.equal(succeeded, true)
         assert.equal(prepared.length, 1)
         assert.equal(prepared[0].length, calls.length)
         for (const [i, call] of calls.entries()) {
@@ -132,7 +133,7 @@ test('a failed v2 submission prints the orchestrator code and trace ID', async (
   ]
   for (const { error, line } of failures) {
     const printed = t.mock.method(console, 'error', () => {})
-    await processExecution(
+    const succeeded = await processExecution(
       {
         chain: 'BaseSepolia',
         calls: [{ to: usdc, data: '0x' }],
@@ -141,6 +142,7 @@ test('a failed v2 submission prints the orchestrator code and trace ID', async (
         throw error
       }),
     )
+    assert.equal(succeeded, false)
     assert.equal(printed.mock.callCount(), 1)
     assert.match(printed.mock.calls[0].arguments[0], line)
     printed.mock.restore()

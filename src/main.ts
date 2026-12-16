@@ -702,7 +702,7 @@ const callLabel = (call: ExecutionCall) =>
 export const processExecution = async (
   execution: ExecutionIntent,
   driver: ExecutionDriver,
-) => {
+): Promise<boolean> => {
   const chain = getEvmChain(execution.chain)
   const label = `${execution.calls.map(callLabel).join(', ')} on ${execution.chain}`
 
@@ -741,6 +741,7 @@ export const processExecution = async (
         Date.now() - submitEndTime
       }ms`,
     )
+    return true
   } catch (error) {
     const { message, traceId } = error as Error & { traceId?: string }
     const orchestratorCode = driver.failure(error)
@@ -749,5 +750,6 @@ export const processExecution = async (
         orchestratorCode ? ` with ${orchestratorCode}` : ''
       }: ${message}${traceId ? ` (trace ${traceId})` : ''}`,
     )
+    return false
   }
 }

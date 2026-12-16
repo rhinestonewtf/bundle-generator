@@ -37,7 +37,9 @@ export const main = async () => {
       replayParams.accountType,
     )
     for (const execution of executions) {
-      runs.push(() => processExecution(execution, driver))
+      runs.push(async () => {
+        if (!(await processExecution(execution, driver))) process.exitCode = 1
+      })
     }
   }
 
@@ -47,6 +49,7 @@ export const main = async () => {
       pending.push(
         run().catch((error) => {
           console.error('Intent execution failed:', error)
+          process.exitCode = 1
         }),
       )
     } else {
