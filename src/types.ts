@@ -1,4 +1,5 @@
-import type { Address } from 'abitype'
+import type { Address, Hex } from 'viem'
+import type { OrchestratorVersion } from './utils/environments.js'
 
 export type SettlementLayerFilter =
   | { include: string[] }
@@ -50,7 +51,24 @@ export type Intent = {
   feeAsset?: string
   appFees?: AppFeeRate
   auxiliaryFunds?: Record<string, Record<string, string>>
+  orch?: OrchestratorVersion
 }
+
+export type ExecutionCall =
+  | { to: Address; data: Hex }
+  | { transfer: { token: string; to: Address; amount: string } }
+
+export type ExecutionIntent = {
+  chain: string
+  calls: ExecutionCall[]
+  orch?: OrchestratorVersion
+}
+
+export type Fixture = Intent | ExecutionIntent
+
+export const isExecutionIntent = (
+  fixture: Fixture,
+): fixture is ExecutionIntent => 'calls' in fixture
 
 export type TokenSymbol = 'ETH' | 'WETH' | 'USDC' | 'USDT' | 'USDT0'
 
