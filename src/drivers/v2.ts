@@ -16,7 +16,7 @@ import { privateKeyToAccount } from 'viem/accounts'
 import { getEnvironment } from '../utils/environments.js'
 import type { Call, ExecutionDriver } from './types.js'
 
-export const failureCode = (error: unknown) => {
+const failureCode = (error: unknown) => {
   if (isIntentRejectedError(error)) return error.reason
   if (isIntentIdConflictError(error)) return 'intent_id_conflict'
   if (isIntentSubmissionFailedError(error)) return 'submission_failed'
