@@ -54,8 +54,14 @@ const known = [
   usdc(42161, '0xaf88d065e77c8cc2239327c5edb3a432268e5831'),
   eth(84532),
   usdc(84532, '0x036cbd53842c5426634e7929541ec2318f3dcf7e'),
+  {
+    chain: 42220,
+    symbol: 'CELO',
+    address: '0x471ece3750da237f93b8e339c536989b8978a438',
+    decimals: 18,
+  },
 ] satisfies Holding[]
-const [baseEth, baseUsdc, baseWeth, , arbitrumUsdc, , sepoliaUsdc] = known
+const [baseEth, baseUsdc, baseWeth, , arbitrumUsdc, , sepoliaUsdc, celo] = known
 
 const evm = (chainId: number, network: string, tokens: Holding[]) => ({
   caip2: `eip155:${chainId}`,
@@ -74,6 +80,7 @@ const artifact = {
     8453: evm(8453, 'mainnet', [baseEth, baseUsdc, baseWeth]),
     42161: evm(42161, 'mainnet', [arbitrumUsdc]),
     84532: evm(84532, 'testnet', [sepoliaUsdc]),
+    42220: evm(42220, 'mainnet', [celo]),
     99901: evm(99901, 'mainnet', []),
     792703809: {
       caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
@@ -103,7 +110,7 @@ test('v2 balance reads native and known ERC-20 balances over RPC', async (t) => 
         { minLength: known.length, maxLength: known.length },
       ),
       fc.boolean(),
-      fc.subarray([8453, 42161, 84532]),
+      fc.subarray([8453, 42161, 42220, 84532]),
       async (amounts, testnet, down) => {
         const balanceOf = (chain: number, token: Address) =>
           amounts[
@@ -143,7 +150,7 @@ test('v2 balance reads native and known ERC-20 balances over RPC', async (t) => 
           client,
         )
 
-        const chains = testnet ? [84532] : [8453, 42161, 99901]
+        const chains = testnet ? [84532] : [8453, 42161, 42220, 99901]
         const readable = chains.filter(
           (chain) => chain !== 99901 && !down.includes(chain),
         )

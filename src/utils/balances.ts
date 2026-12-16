@@ -31,12 +31,18 @@ export const getRpcPortfolio = async (
     chainIds.map(async (chainId) => {
       const chain = getChainById(chainId)
       const client = createClient(chain)
-      const tokens = [
-        { ...chain.nativeCurrency, address: zeroAddress as Address },
-        ...registry
-          .tokens(chainId)
-          .filter((token) => token.address !== zeroAddress),
-      ]
+      const listed = registry
+        .tokens(chainId)
+        .filter((token) => token.address !== zeroAddress)
+      const native = chain.nativeCurrency.symbol.toUpperCase()
+      const tokens = listed.some(
+        (token) => token.symbol.toUpperCase() === native,
+      )
+        ? listed
+        : [
+            { ...chain.nativeCurrency, address: zeroAddress as Address },
+            ...listed,
+          ]
       const amounts = await Promise.all(
         tokens.map((token) =>
           token.address === zeroAddress
