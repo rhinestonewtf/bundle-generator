@@ -1,5 +1,10 @@
-import type { AppFeeRate, SettlementLayerFilter } from '@rhinestone/sdk'
 import type { Address } from 'abitype'
+
+export type SettlementLayerFilter =
+  | { include: string[] }
+  | { exclude: string[] }
+
+export type AppFeeRate = { feeBps: number }
 
 export type Token = {
   symbol: string

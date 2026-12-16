@@ -3,13 +3,14 @@ import { config } from 'dotenv'
 config()
 
 import { getReplayParams } from './cli.js'
-import { createRhinestoneAccount, processIntent } from './main.js'
+import { createV1Driver } from './drivers/v1.js'
+import { processIntent } from './main.js'
 
 export const main = async () => {
   const replayParams = await getReplayParams()
   const { intents } = replayParams
 
-  const rhinestoneAccount = await createRhinestoneAccount(
+  const driver = await createV1Driver(
     replayParams.environment,
     replayParams.accountType,
   )
@@ -21,7 +22,7 @@ export const main = async () => {
         intent,
         replayParams.environment,
         replayParams.executionMode,
-        rhinestoneAccount,
+        driver,
         replayParams.verbose,
         replayParams.quoteSelection,
       )
@@ -30,7 +31,7 @@ export const main = async () => {
         intent,
         replayParams.environment,
         replayParams.executionMode,
-        rhinestoneAccount,
+        driver,
         replayParams.verbose,
         replayParams.quoteSelection,
       ).catch((error) => {

@@ -9,6 +9,7 @@
     "address": "tsx src/get-address.ts",
     "balance": "tsx src/get-balance.ts",
     "app-fee-balance": "tsx src/get-app-fee-balance.ts",
+    "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.7",
-    "@types/node": "^26.1.2"
+    "@types/node": "^26.1.2",
+    "fast-check": "^4.11.0"
   }
 }
