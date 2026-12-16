@@ -68,7 +68,6 @@ export const createV1Driver = async (
 > => {
   const account = await createRhinestoneAccount(environmentString, accountType)
   return {
-    check: () => undefined,
     address: () => account.getAddress(),
     prepare: async (request) => {
       const transaction = await account.prepareTransaction({

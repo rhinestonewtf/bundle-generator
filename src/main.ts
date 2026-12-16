@@ -14,12 +14,15 @@ import type {
   AuxiliaryFunds,
   Call,
   Driver,
+  ExecutionDriver,
   Prepared,
   Route,
   RouteRequest,
 } from './drivers/types.js'
 import { fundAccount } from './funding.js'
 import {
+  type ExecutionCall,
+  type ExecutionIntent,
   getAllOperations,
   type Intent,
   type IntentResult,
@@ -320,9 +323,6 @@ export const processIntent = async (
   verbose?: boolean,
   quoteSelection: string = 'best',
 ): Promise<IntentResult | undefined> => {
-  const refusal = driver.check(intent)
-  if (refusal) throw new Error(refusal)
-
   // get the target chain and source chains
   const targetChain = getChain(intent.targetChain)
   const sourceChains =
@@ -666,5 +666,90 @@ export const processIntent = async (
       console.error(`${ts()} Bundle ${bundleLabel}: issues:`)
       console.dir(error.issues, { depth: null })
     }
+  }
+}
+
+const toCall = async (call: ExecutionCall, chainId: number): Promise<Call> => {
+  if (!('transfer' in call)) return call
+  const { token, to, amount } = call.transfer
+  const address = (await resolveTokenAddress({
+    tokenSymbolOrAddress: token,
+    chainId,
+  })) as Address
+  if (address === zeroAddress) {
+    throw new Error(
+      `${token} is the native token; orchestrator v2 executions cannot send native value`,
+    )
+  }
+  return {
+    to: address,
+    data: encodeFunctionData({
+      abi: erc20Abi,
+      functionName: 'transfer',
+      args: [
+        to,
+        await convertTokenAmount({ token: { symbol: token, amount }, chainId }),
+      ],
+    }),
+  }
+}
+
+const callLabel = (call: ExecutionCall) =>
+  'transfer' in call
+    ? `${call.transfer.amount} ${call.transfer.token} to ${call.transfer.to.slice(0, 6)}`
+    : `${call.data.slice(0, 10)} to ${call.to.slice(0, 6)}`
+
+export const processExecution = async (
+  execution: ExecutionIntent,
+  driver: ExecutionDriver,
+): Promise<boolean> => {
+  const chain = getEvmChain(execution.chain)
+  const label = `${execution.calls.map(callLabel).join(', ')} on ${execution.chain}`
+
+  const prepareStartTime = Date.now()
+  console.log(`${ts()} Bundle ${label}: [1/4] Preparing execution...`)
+  const calls = await Promise.all(
+    execution.calls.map((call) => toCall(call, chain.id)),
+  )
+  const prepared = await driver.prepare({ chain, calls })
+  const prepareEndTime = Date.now()
+  console.log(
+    `${ts()} Bundle ${label}: [1/4] Prepared intent ${prepared.intentId} in ${
+      prepareEndTime - prepareStartTime
+    }ms`,
+  )
+
+  console.log(`${ts()} Bundle ${label}: [2/4] Signing execution...`)
+  const signed = await driver.sign(prepared)
+  const signEndTime = Date.now()
+  console.log(
+    `${ts()} Bundle ${label}: [2/4] Signed in ${signEndTime - prepareEndTime}ms`,
+  )
+
+  try {
+    console.log(`${ts()} Bundle ${label}: [3/4] Submitting execution...`)
+    const submitted = await driver.submit(signed)
+    const submitEndTime = Date.now()
+    console.log(
+      `${ts()} Bundle ${label}: [3/4] Submitted in ${submitEndTime - signEndTime}ms`,
+    )
+
+    console.log(`${ts()} Bundle ${label}: [4/4] Waiting for execution...`)
+    const { transactionHash } = await driver.wait(submitted)
+    console.log(
+      `${ts()} Bundle ${label}: [4/4] IntentExecuted in ${transactionHash} after ${
+        Date.now() - submitEndTime
+      }ms`,
+    )
+    return true
+  } catch (error) {
+    const { message, traceId } = error as Error & { traceId?: string }
+    const orchestratorCode = driver.failure(error)
+    console.error(
+      `${ts()} Bundle ${label}: Submission/Execution failed${
+        orchestratorCode ? ` with ${orchestratorCode}` : ''
+      }: ${message}${traceId ? ` (trace ${traceId})` : ''}`,
+    )
+    return false
   }
 }

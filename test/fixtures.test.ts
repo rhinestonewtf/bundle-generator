@@ -6,7 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
-import { bytesToHex } from 'viem'
+import { bytesToHex, zeroAddress } from 'viem'
 import { readIntentFile, selectFixtures } from '../src/cli.js'
 import { type Fixture, isExecutionIntent, type Token } from '../src/types.js'
 
@@ -25,7 +25,7 @@ const call = fc.oneof(
     {
       transfer: fc.record(
         {
-          token: fc.constantFrom('USDC', 'WETH'),
+          token: fc.constantFrom('USDC', 'WETH', 'ETH'),
           to: address,
           amount: fc.tuple(fc.nat(), fc.nat()).map(([a, b]) => `${a}.${b}`),
         },
@@ -97,20 +97,29 @@ test('both fixture kinds load from one file, and a bad call is rejected', (t) =>
   }
 })
 
-test('replay rejects a named route and skips a batch without prompts or credentials on v2', (t) => {
+test('replay refuses or skips what v2 cannot run, without prompts or credentials', (t) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'replay-'))
   t.after(() => fs.rmSync(cwd, { recursive: true }))
   fs.mkdirSync(path.join(cwd, 'intents'))
+  const to = `0x${'11'.repeat(20)}`
   fs.writeFileSync(
     path.join(cwd, 'intents', 'routes.json'),
     JSON.stringify({
       intentList: [
         { targetChain: 'Base' },
         { targetChain: 'Base', orch: 'v1' },
+        {
+          chain: 'BaseSepolia',
+          calls: [{ transfer: { token: 'ETH', to, amount: '0.001' } }],
+        },
+        {
+          chain: 'BaseSepolia',
+          calls: [{ transfer: { token: zeroAddress, to, amount: '1' } }],
+        },
       ],
     }),
   )
-  const replay = (selection: string) =>
+  const replay = (...args: string[]) =>
     spawnSync(
       process.execPath,
       [
@@ -121,7 +130,7 @@ test('replay rejects a named route and skips a batch without prompts or credenti
         'dev',
         '--orch',
         'v2',
-        selection,
+        ...args,
       ],
       { cwd, env: {}, encoding: 'utf8', timeout: 10_000 },
     )
@@ -129,9 +138,27 @@ test('replay rejects a named route and skips a batch without prompts or credenti
   assert.equal(named.status, 1, named.stderr)
   assert.match(named.stderr, /routes\.json\[0\]: orchestrator v2 has no quotes/)
   assert.match(named.stderr, /routes\.json\[1\]: pinned to --orch v1/)
+  for (const i of [2, 3]) {
+    assert.match(
+      named.stderr,
+      new RegExp(
+        `routes\\.json\\[${i}\\]: orchestrator v2 executions cannot send native value`,
+      ),
+    )
+  }
   const all = replay('--all')
   assert.equal(all.status, 0, all.stderr)
-  assert.match(all.stdout, /ran 0, skipped 2\s*$/)
+  assert.match(all.stdout, /ran 0, skipped 4\s*$/)
+  fs.writeFileSync(
+    path.join(cwd, 'intents', 'usdc.json'),
+    JSON.stringify({
+      chain: 'BaseSepolia',
+      calls: [{ transfer: { token: 'USDC', to, amount: '0.001' } }],
+    }),
+  )
+  const route = replay('usdc', '--mode', 'route')
+  assert.equal(route.status, 1, route.stderr)
+  assert.match(route.stderr, /only run with --mode execute/)
 })
 
 test('a fixture runs only where its kind and pin allow', () => {
@@ -144,7 +171,11 @@ test('a fixture runs only where its kind and pin allow', () => {
       )
       const runs = (f: Fixture) =>
         (f.orch ?? orchestrator) === orchestrator &&
-        isExecutionIntent(f) === (orchestrator === 'v2')
+        isExecutionIntent(f) === (orchestrator === 'v2') &&
+        !(
+          isExecutionIntent(f) &&
+          f.calls.some((c) => 'transfer' in c && c.transfer.token === 'ETH')
+        )
       assert.deepEqual([...intents, ...executions], fixtures.filter(runs))
       assert.deepEqual(
         refusals.map((r) => r.slice(0, r.indexOf(':'))),

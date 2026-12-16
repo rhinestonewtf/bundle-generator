@@ -22,7 +22,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/drivers/v2.ts"],
+      "includes": ["src/drivers/v2.ts", "test/v2-driver.test.ts"],
       "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
     }
   ],

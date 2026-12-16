@@ -1,7 +1,6 @@
 import type { Address, Chain, Hex } from 'viem'
 import type {
   AppFeeRate,
-  Intent,
   IntentResult,
   SettlementLayerFilter,
 } from '../types.js'
@@ -52,10 +51,22 @@ export interface Driver<
   Signed = unknown,
   Submitted = unknown,
 > {
-  check(intent: Intent): string | undefined
   address(): Address
   prepare(request: RouteRequest): Promise<Prepared<Transaction>>
   sign(prepared: Prepared<Transaction>, route: Route): Promise<Signed>
   submit(signed: Signed, options: { dryRun: boolean }): Promise<Submitted>
   wait(submitted: Submitted): Promise<IntentResult>
+}
+
+export interface ExecutionDriver<
+  Prepared extends { intentId: bigint } = { intentId: bigint },
+  Signed = unknown,
+  Submitted = unknown,
+> {
+  address(): Address
+  prepare(execution: { chain: Chain; calls: Call[] }): Promise<Prepared>
+  sign(prepared: Prepared): Promise<Signed>
+  submit(signed: Signed): Promise<Submitted>
+  wait(submitted: Submitted): Promise<{ transactionHash: Hex }>
+  failure(error: unknown): string | undefined
 }
