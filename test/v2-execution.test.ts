@@ -51,6 +51,7 @@ const fakeDriver = (
   sign: async () => 'signed',
   submit,
   wait: async () => ({ transactionHash }),
+  failure: (error) => (error as { code?: string }).code,
 })
 
 test('a v2 execution sends transfers as ERC-20 calldata and prints its intent and transaction', async (t) => {
@@ -119,18 +120,14 @@ test('a failed v2 submission prints the orchestrator code and trace ID', async (
   const failures = [
     {
       error: Object.assign(new Error('chain 84532 is not enabled'), {
-        reason: 'unsupported_chain',
-        code: 'VALIDATION_ERROR',
+        code: 'unsupported_chain',
         traceId: 'trace-1',
       }),
       line: /failed with unsupported_chain: chain 84532 is not enabled \(trace trace-1\)$/,
     },
     {
-      error: Object.assign(new Error('intent already exists'), {
-        code: 'CONFLICT',
-        traceId: '',
-      }),
-      line: /failed with CONFLICT: intent already exists$/,
+      error: Object.assign(new Error('fetch failed'), { traceId: '' }),
+      line: /failed: fetch failed$/,
     },
   ]
   for (const { error, line } of failures) {

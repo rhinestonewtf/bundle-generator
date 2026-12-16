@@ -323,9 +323,6 @@ export const processIntent = async (
   verbose?: boolean,
   quoteSelection: string = 'best',
 ): Promise<IntentResult | undefined> => {
-  const refusal = driver.check(intent)
-  if (refusal) throw new Error(refusal)
-
   // get the target chain and source chains
   const targetChain = getChain(intent.targetChain)
   const sourceChains =
@@ -675,11 +672,17 @@ export const processIntent = async (
 const toCall = async (call: ExecutionCall, chainId: number): Promise<Call> => {
   if (!('transfer' in call)) return call
   const { token, to, amount } = call.transfer
+  const address = (await resolveTokenAddress({
+    tokenSymbolOrAddress: token,
+    chainId,
+  })) as Address
+  if (address === zeroAddress) {
+    throw new Error(
+      `${token} is the native token; orchestrator v2 executions cannot send native value`,
+    )
+  }
   return {
-    to: (await resolveTokenAddress({
-      tokenSymbolOrAddress: token,
-      chainId,
-    })) as Address,
+    to: address,
     data: encodeFunctionData({
       abi: erc20Abi,
       functionName: 'transfer',
@@ -739,12 +742,8 @@ export const processExecution = async (
       }ms`,
     )
   } catch (error) {
-    const { message, reason, code, traceId } = error as Error & {
-      reason?: string
-      code?: string
-      traceId?: string
-    }
-    const orchestratorCode = reason ?? code
+    const { message, traceId } = error as Error & { traceId?: string }
+    const orchestratorCode = driver.failure(error)
     console.error(
       `${ts()} Bundle ${label}: Submission/Execution failed${
         orchestratorCode ? ` with ${orchestratorCode}` : ''
