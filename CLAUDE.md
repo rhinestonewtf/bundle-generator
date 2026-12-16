@@ -105,7 +105,9 @@ omitted; `pnpm new` always prompts.
   1.2.0 and silently re-derived every account to a new address, which surfaces
   as `No balances available` on an account that is provably funded on-chain.
   Changing it means migrating the float first — and the *old* account has to
-  sign that, so the pin moves last.
+  sign that, so the pin moves last. `src/drivers/v2.ts` pins the same version
+  on SDK v4, and `test/v2-driver.test.ts` fails if the two drivers derive
+  different addresses. `useDevContracts` changes the address too.
 - **SDK v2 rejects token symbols** (`normalizeTokenAddress` wants a hex address
   on every EVM chain) and `GET /chains` can't fill the gap — it reports
   `supportedTokens: 'all'` for most chains. Intent files stay symbol-based;

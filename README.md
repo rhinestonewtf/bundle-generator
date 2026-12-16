@@ -47,14 +47,13 @@ Every command takes `--orch <v1|v2>`, falling back to `ORCH_VERSION`, then `v1`.
 | `dev` | `https://dev.v1.orchestrator.rhinestone.dev` | `https://dev.v2.orchestrator.rhinestone.dev` |
 | `local` | `http://localhost:3000` | refused: `POST /intents` only runs in the cluster |
 
-The CLI resolves the v2 host, but v2 submission and account lookup are not available yet.
-`balance` and `app-fee-balance` read v1-only endpoints and refuse `--orch v2`.
+Under v2, `address` derives the account through SDK v4 and prints the same address as v1 for the same owner. v2 submission is not available yet, and `balance` and `app-fee-balance` read v1-only endpoints and refuse `--orch v2`.
 
 ## Commands
 
 ### `pnpm address [options]`
 
-Prints the smart account address.
+Prints the smart account address. `--orch v2` derives it through SDK v4 without calling the orchestrator; the address matches `--orch v1`.
 
 | Option | Description |
 |---|---|
@@ -66,6 +65,7 @@ Prints the smart account address.
 pnpm address                                  # interactive
 pnpm address --env prod                        # non-interactive
 pnpm address --env dev --account-type eoa
+pnpm address --env dev --orch v2
 ```
 
 ### `pnpm balance [options]`
