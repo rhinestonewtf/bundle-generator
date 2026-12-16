@@ -47,7 +47,7 @@ Every command takes `--orch <v1|v2>`, falling back to `ORCH_VERSION`, then `v1`.
 | `dev` | `https://dev.v1.orchestrator.rhinestone.dev` | `https://dev.v2.orchestrator.rhinestone.dev` |
 | `local` | `http://localhost:3000` | refused: `POST /intents` only runs in the cluster |
 
-Under v2, `address` derives the account through SDK v4 and prints the same address as v1 for the same owner. v2 submission is not available yet, and `balance` and `app-fee-balance` read v1-only endpoints and refuse `--orch v2`.
+Under v2, `address` derives the account through SDK v4 and prints the same address as v1 for the same owner. `balance` reads balances from chain RPCs, since orchestrator v2 has no portfolio. v2 submission is not available yet, and `app-fee-balance` reads a v1-only endpoint and refuses `--orch v2`.
 
 ## Commands
 
@@ -70,7 +70,7 @@ pnpm address --env dev --orch v2
 
 ### `pnpm balance [options]`
 
-Shows token balances across all supported chains.
+Shows token balances across all supported chains. `--orch v1` reads the orchestrator portfolio. `--orch v2` reads each EVM chain in the chain registry for the selected network over viem's default public RPC: the native balance plus every ERC-20 the registry lists for that chain. Chains it cannot read are listed after the balances.
 
 | Option | Description |
 |---|---|
@@ -83,6 +83,7 @@ Shows token balances across all supported chains.
 pnpm balance                                       # interactive
 pnpm balance --env prod --network mainnet           # non-interactive
 pnpm balance --env dev --network testnet --account-type eoa
+pnpm balance --env dev --orch v2 --network mainnet
 ```
 
 ### `pnpm new`
