@@ -68,6 +68,7 @@ export type Registry = {
    * identifiers hex addresses?" — see `resolveTokenAddress`.
    */
   getVmType: (chainId: number) => string | undefined
+  tokens: (chainId: number) => RegistryToken[]
   /**
    * Resolve a user-supplied token string on a chain. An address passes through
    * (looked up for decimals when known); a symbol is matched case-insensitively.
@@ -128,6 +129,7 @@ const buildRegistry = (artifact: FactsArtifact): Registry => {
         .map(([chainId]) => chainId),
     isTestnet: (chainId) => testnetChainIds.has(chainId),
     getVmType: (chainId) => vmTypeByChain.get(chainId),
+    tokens: (chainId) => tokensByChain.get(chainId) ?? [],
     resolveToken: (chainId, symbolOrAddress) => {
       const tokens = tokensByChain.get(chainId) ?? []
       if (isAddress(symbolOrAddress)) {

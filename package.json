@@ -24,6 +24,7 @@
   "dependencies": {
     "@inquirer/prompts": "^8.5.2",
     "@rhinestone/sdk": "2.8.0",
+    "@rhinestone/sdk-v4": "npm:@rhinestonewtf/sdk@4.0.0-dev-20261216113553-81c305c96a236dfda5865b1127dad736f1e2a33d",
     "abitype": "^1.3.0",
     "dotenv": "^17.4.2",
     "tsx": "^4.23.9",

@@ -4,8 +4,22 @@ CLI tool to generate and replay intents on the Rhinestone Orchestrator.
 
 ## Setup
 
+The orchestrator v2 path depends on `@rhinestonewtf/sdk` (aliased as `@rhinestone/sdk-v4`), a private package on GitHub Packages visible only to Rhinestone org members. Set up access once:
+
 ```sh
-pnpm i
+gh auth refresh -h github.com -s read:packages
+```
+
+Then add this line to your user `~/.npmrc`:
+
+```
+//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}
+```
+
+pnpm 11 ignores `${…}` in a project `.npmrc`, so the token line lives in the user file. The project `.npmrc` only points the `@rhinestonewtf` scope at GitHub Packages.
+
+```sh
+GITHUB_PACKAGES_TOKEN="$(gh auth token)" pnpm install
 cp .env.example .env
 ```
 
@@ -33,14 +47,13 @@ Every command takes `--orch <v1|v2>`, falling back to `ORCH_VERSION`, then `v1`.
 | `dev` | `https://dev.v1.orchestrator.rhinestone.dev` | `https://dev.v2.orchestrator.rhinestone.dev` |
 | `local` | `http://localhost:3000` | refused: `POST /intents` only runs in the cluster |
 
-The CLI resolves the v2 host, but v2 submission and account lookup are not available yet.
-`balance` and `app-fee-balance` read v1-only endpoints and refuse `--orch v2`.
+Under v2, `address` derives the account through SDK v4 and prints the same address as v1 for the same owner. `balance` reads balances from chain RPCs, since orchestrator v2 has no portfolio. v2 submission is not available yet, and `app-fee-balance` reads a v1-only endpoint and refuses `--orch v2`.
 
 ## Commands
 
 ### `pnpm address [options]`
 
-Prints the smart account address.
+Prints the smart account address. `--orch v2` derives it through SDK v4 without calling the orchestrator; the address matches `--orch v1`.
 
 | Option | Description |
 |---|---|
@@ -52,11 +65,12 @@ Prints the smart account address.
 pnpm address                                  # interactive
 pnpm address --env prod                        # non-interactive
 pnpm address --env dev --account-type eoa
+pnpm address --env dev --orch v2
 ```
 
 ### `pnpm balance [options]`
 
-Shows token balances across all supported chains.
+Shows token balances across all supported chains. `--orch v1` reads the orchestrator portfolio. `--orch v2` reads each EVM chain in the chain registry for the selected network over viem's default public RPC: the native balance plus every ERC-20 the registry lists for that chain. Chains it cannot read are listed after the balances.
 
 | Option | Description |
 |---|---|
@@ -69,6 +83,7 @@ Shows token balances across all supported chains.
 pnpm balance                                       # interactive
 pnpm balance --env prod --network mainnet           # non-interactive
 pnpm balance --env dev --network testnet --account-type eoa
+pnpm balance --env dev --orch v2 --network mainnet
 ```
 
 ### `pnpm new`

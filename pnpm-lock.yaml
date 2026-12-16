@@ -13,7 +13,10 @@ importers:
         version: 8.5.2(@types/node@26.1.2)
       '@rhinestone/sdk':
         specifier: 2.8.0
-        version: 2.8.0(viem@2.55.11(typescript@7.0.2))
+        version: 2.8.0(jose@6.3.1)(viem@2.55.11(typescript@7.0.2))
+      '@rhinestone/sdk-v4':
+        specifier: npm:@rhinestonewtf/sdk@4.0.0-dev-20261216113553-81c305c96a236dfda5865b1127dad736f1e2a33d
+        version: '@rhinestonewtf/sdk@4.0.0-dev-20261216113553-81c305c96a236dfda5865b1127dad736f1e2a33d(jose@6.3.1)(viem@2.55.11(typescript@7.0.2))'
       abitype:
         specifier: ^1.3.0
         version: 1.3.0(typescript@7.0.2)
@@ -420,6 +423,12 @@ packages:
       jose:
         optional: true
 
+  '@rhinestonewtf/sdk@4.0.0-dev-20261216113553-81c305c96a236dfda5865b1127dad736f1e2a33d':
+    resolution: {integrity: sha512-3UkOaQ7p40BVUV5fy+kCrbrxuy3RIkTQ09ZkgJjlWM8nzTCz6jxRI8rNybmVzMyxZpC7ZR4thw2srcPjcdKU6A==, tarball: https://npm.pkg.github.com/download/@rhinestonewtf/sdk/4.0.0-dev-20261216113553-81c305c96a236dfda5865b1127dad736f1e2a33d/296785496c1ba26c004146c853c4dc8c0fd7636a}
+    peerDependencies:
+      jose: '>=5.0.0'
+      viem: ^2.55.0
+
   '@scure/base@1.2.6':
     resolution: {integrity: sha512-g/nm5FgUa//MCj1gV09zTJTaM6KBAHqLN907YVQqf7zC49+DcO4B1so4ZX07Ef10Twr6nuqYEH9GEggFXA4Fmg==}
 
@@ -619,6 +628,9 @@ packages:
     resolution: {integrity: sha512-I1fSfDCZL5P0v33sVqeTDSpcstAg/N+wF5HS033mogOVIp4B+oHC7oOCsA3axAbBSGTJ8QubbNmnIRN/h8U7hg==}
     peerDependencies:
       ws: '*'
+
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
   mute-stream@3.0.0:
     resolution: {integrity: sha512-dkEJPVvun4FryqBmZ5KhDo0K9iDXAwn08tMLDinNdRBNPcYEDiWYysLcc6k3mjTMlbP9KyylvRpd4wFtwrT9rw==}
@@ -923,8 +935,17 @@ snapshots:
 
   '@noble/hashes@1.8.0': {}
 
-  '@rhinestone/sdk@2.8.0(viem@2.55.11(typescript@7.0.2))':
+  '@rhinestone/sdk@2.8.0(jose@6.3.1)(viem@2.55.11(typescript@7.0.2))':
     dependencies:
+      viem: 2.55.11(typescript@7.0.2)
+    optionalDependencies:
+      jose: 6.3.1
+
+  '@rhinestonewtf/sdk@4.0.0-dev-20261216113553-81c305c96a236dfda5865b1127dad736f1e2a33d(jose@6.3.1)(viem@2.55.11(typescript@7.0.2))':
+    dependencies:
+      '@noble/curves': 1.9.7
+      '@scure/base': 1.2.6
+      jose: 6.3.1
       viem: 2.55.11(typescript@7.0.2)
 
   '@scure/base@1.2.6': {}
@@ -1073,6 +1094,8 @@ snapshots:
   isows@1.0.7(ws@8.21.0):
     dependencies:
       ws: 8.21.0
+
+  jose@6.3.1: {}
 
   mute-stream@3.0.0: {}
 
