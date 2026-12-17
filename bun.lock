@@ -7,7 +7,7 @@
       "dependencies": {
         "@inquirer/prompts": "^8.5.2",
         "@rhinestone/sdk": "2.8.0",
-        "@rhinestone/sdk-v4": "npm:@rhinestonewtf/sdk@4.0.0-dev-20261217143546-35ace1c4bb645e3030d664de5261765cec5d6aa8",
+        "@rhinestone/sdk-v4": "npm:@rhinestonewtf/sdk@4.0.0-dev-20261217155208-23b7fbcfeae69f3f49b71adaef72cc508ae73fc4",
         "abitype": "^1.3.0",
         "viem": "^2.55.11",
       },
@@ -81,7 +81,7 @@
 
     "@rhinestone/sdk": ["@rhinestone/sdk@2.8.0", "", { "optionalDependencies": { "jose": "6.3.1" }, "peerDependencies": { "viem": "2.55.11" } }, "sha512-CPuVbYIjfiR+hKV6KFNgNSQMKDxxcBXILdg14OAYNQ4PROfgu5gauCcrDphxuiXJ0WLJSt5eJsED+DUJJpfFhQ=="],
 
-    "@rhinestone/sdk-v4": ["@rhinestonewtf/sdk@4.0.0-dev-20261217143546-35ace1c4bb645e3030d664de5261765cec5d6aa8", "https://npm.pkg.github.com/download/@rhinestonewtf/sdk/4.0.0-dev-20261217143546-35ace1c4bb645e3030d664de5261765cec5d6aa8/5611a79abcc293f1159ab2a30400684581a41a92", { "dependencies": { "@noble/curves": "^1.9.1", "@scure/base": "^1.2.6" }, "peerDependencies": { "viem": "^2.55.0" } }, "sha512-2uyyn7DEmy9pNIWRgAcZiIeXx77MYvU6eaVSYZiI+SzReYwwsKcYE74O7AgP1b7wlsSl/k9wnrCHZn71MwYgDA=="],
+    "@rhinestone/sdk-v4": ["@rhinestonewtf/sdk@4.0.0-dev-20261217155208-23b7fbcfeae69f3f49b71adaef72cc508ae73fc4", "https://npm.pkg.github.com/download/@rhinestonewtf/sdk/4.0.0-dev-20261217155208-23b7fbcfeae69f3f49b71adaef72cc508ae73fc4/837a00501d0aa6e82e37255768dd4e398a055a37", { "dependencies": { "@noble/curves": "^1.9.1", "@scure/base": "^1.2.6" }, "peerDependencies": { "viem": "^2.55.0" } }, "sha512-haE3X3piDcMbKRu5kHaS1TwLxOYyU9Dv8Zxjr/5csObPHXkwdw+bRAJtbyJtiew3ZQOMSCr5IWRUtarK8jf2Xg=="],
 
     "@scure/base": ["@scure/base@1.2.6", "", {}, "sha512-g/nm5FgUa//MCj1gV09zTJTaM6KBAHqLN907YVQqf7zC49+DcO4B1so4ZX07Ef10Twr6nuqYEH9GEggFXA4Fmg=="],
 
